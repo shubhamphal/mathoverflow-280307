@@ -1,0 +1,179 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Exact Enumeration of Generalised Tilting Modules over Homogeneous Linear Nakayama Algebras (MathOverflow 280307)"
+  description: >-
+    Complete, self-contained, universe-polymorphic Lean 4 resolution of
+    MathOverflow question 280307 (Mare, September 4, 2017) determining the exact
+    number b_{n, l} of isomorphism classes of basic generalised tilting modules
+    over the homogeneous linear Nakayama algebra B_{n, l}(K) = A_n(K) / J^l
+    (where A_n(K) is the K-algebra of n x n upper triangular matrices over an
+    arbitrary field K and J is its Jacobson radical) for all 2 <= l <= n,
+    accompanied by paper/mathoverflow_280307.tex. Establishes (1) the exact left
+    global dimension formula, Krull-Schmidt interval-module classification, and
+    equivalence with basic Miyashita tilting modules of finite projective
+    dimension, (2) a canonical field-independent bijection with capacity-graded
+    noncrossing spanning trees on {0, ..., l - 1}, (3) the bivariate
+    Fuss-Catalan generating function identity (Y - X F_{2q+2}(X) F_{2q}(Y)) G_q
+    = F_{2q}(Y) - F_{2q+2}(X) and the universal Raney closed form for b_{n, l},
+    and (4) quasi-polynomiality of period l and degree l - 1, four single-
+    binomial Fuss-Catalan families, closed formulas for b_{n, n}, b_{n, 2},
+    b_{n, 3}, b_{n, 4}, b_{n, n-1}, and b_{n, n-2}, refutation of the OEIS
+    A022941 conjecture at n = 11 (b_{11, 3} = 77 != 76 = A022941(11) after exact
+    agreement for 3 <= n <= 10), and proof of the OEIS A071724 conjecture
+    b_{n, n-1} = 3 C(2n - 2, n - 2) / (n + 1) = C_n - C_{n-1} for all n >= 3.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.RT", "math.CO", "math.RA"]
+  msc2020: ["16G10", "05A15", "16E10", "16E30", "18G15", "05A19"]
+
+sources:
+  - title: "Exact Enumeration of Generalised Tilting Modules over Homogeneous Linear Nakayama Algebras"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/mathoverflow_280307.tex"
+    relationship: "other"
+    note: "Complete, self-contained resolution of MathOverflow question 280307 establishing global dimension, Miyashita equivalence, the capacity-graded noncrossing spanning tree bijection, the bivariate Fuss-Catalan generating function, the universal Raney closed formula, quasi-polynomiality, four Fuss-Catalan families, and all six explicit sequences (including both OEIS conjectures A022941 and A071724), accompanied by paper/mathoverflow_280307.tex and paper/mathoverflow_280307.pdf."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Number of generalised tilting modules"
+    contributors:
+      - name: "Mare"
+        role: "problem-proposer"
+    id: "https://mathoverflow.net/questions/280307"
+    type: "web post"
+    location: "https://mathoverflow.net/questions/280307"
+    relationship: "background"
+    note: "Original MathOverflow question 280307 posed by Mare (https://mathoverflow.net/users/61949/mare) on September 4, 2017, asking for the number b_{n, l} of basic generalised tilting modules over B_{n, l} = A_n / J^l for 2 <= l <= n and proposing the OEIS A022941 and A071724 conjectures."
+    license: "CC-BY-SA-4.0"
+    author_endorsement: "not-contacted"
+
+environment:
+  language: "lean4"
+  language_version: "leanprover/lean4:v4.35.0-rc2"
+  build_command: "lake build"
+  dependencies:
+    - name: "mathlib"
+      url: "https://github.com/leanprover-community/mathlib4"
+      version: "v4.35.0-rc2"
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system discovering and formalizing the Krull-Schmidt and higher-Ext classification of homogeneous linear Nakayama algebras, Miyashita tilting equivalence, capacity-graded noncrossing spanning tree bijection, bridge interface recurrence, bivariate Fuss-Catalan generating function, universal Raney closed form, quasi-polynomiality, and all six sequence specializations in Mathoverflow280307.lean, and executing independent referee and comparator verification and companion AMS LaTeX paper authoring."
+      cost:
+        wall_time: "approximately 4 hours end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from MathOverflow question 280307 (Mare, 2017); formalized in a single 9,144-line universe-polymorphic module over 17 selective non-deprecated Mathlib imports without sorry, custom axioms, computational reflection, or heartbeat overrides."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered and formalized the proof in Mathoverflow280307.lean and authored paper/mathoverflow_280307.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and official comparator against a 226-line pure-Mathlib Challenge.lean across all seventeen exported theorems (zero sorry, zero computational reflection, zero heartbeat overrides, strictly standard axioms propext, Classical.choice, Quot.sound), verbatim statement-fidelity and non-vacuity audit against MathOverflow question 280307, independent multi-method enumeration verification of all 55 entries in Table 1 and all polynomial/sequence identities, and programmatic declaration and line-number alignment check against paper/mathoverflow_280307.tex."
+
+alignment:
+  namespace: "Mathoverflow280307"
+  statements:
+    - source: "Theorem 1 (paper/mathoverflow_280307.tex); exact left global dimension of B_{n, l}(K)"
+      lean: "Mathoverflow280307.globalDim_nakayamaAlgebra"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves for every field K and 2 <= l <= n that every B_{n, l}(K)-module has projective dimension <= globalDim B_{n, l}(K), with globalDim B_{n, l}(K) = 2 * ((n - 1) / l) if l | (n - 1) and 2 * ((n - 1) / l) + 1 otherwise."
+    - source: "Theorem 3 (paper/mathoverflow_280307.tex); finiteness and explicit bijection with capacity-graded noncrossing spanning trees"
+      lean: "Mathoverflow280307.b_eq_card_gradedNoncrossingTrees"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves for every field K and 2 <= l <= n that the isomorphism quotient of basic generalised tilting B_{n, l}(K)-modules is finite and in bijection with GradedNoncrossingTree n l, so b K n l = Nat.card (GradedNoncrossingTree n l)."
+    - source: "Theorem 3 (paper/mathoverflow_280307.tex); complete cross-universe field independence of b_{n, l}(K)"
+      lean: "Mathoverflow280307.b_field_independent"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves b K n l = b L n l for any two fields K : Type u_1 and L : Type u_2 and all 2 <= l <= n."
+    - source: "Theorem 2 (paper/mathoverflow_280307.tex); equivalence with basic Miyashita tilting modules of finite projective dimension"
+      lean: "Mathoverflow280307.isGeneralisedTilting_iff_isMiyashitaTilting"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves for every field K, 2 <= l <= n, and B_{n, l}(K)-module M that M satisfies IsGeneralisedTilting K n l M iff M is basic and satisfies IsMiyashitaTilting (finitely generated, finite projective dimension, Ext^i(M, M) = 0 for all i >= 1, and finite exact add(M)-coresolution of B_{n, l}(K))."
+    - source: "Lemma 4.3(4) (paper/mathoverflow_280307.tex); Fuss-Catalan formal power series functional equation"
+      lean: "Mathoverflow280307.fussCatalanSeries_eq"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves F_p(Z) = 1 + Z * F_p(Z)^p in Z[[Z]] for every p >= 0."
+    - source: "Theorem 4 (paper/mathoverflow_280307.tex); bivariate Fuss-Catalan algebraic generating function"
+      lean: "Mathoverflow280307.generatingFunction_identity"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves (Y - X * F_{2q+2}(X) * F_{2q}(Y)) * G_q(X, Y) = F_{2q}(Y) - F_{2q+2}(X) in (Z[[X]])[[Y]] for every field K and every q >= 1."
+    - source: "Theorem 5 (paper/mathoverflow_280307.tex); universal Raney closed formula resolving MathOverflow question 280307 (Mare, 2017)"
+      lean: "Mathoverflow280307.mathoverflow_280307"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves for every field K and all 2 <= l <= n (with q = n / l, r = n % l) that b_{n, l} = sum_{k=0}^r (R_{2q+2}(k, r - k) R_{2q}(k + 1, l - r + k) - R_{2q+2}(k + 1, r - k) R_{2q}(k, l - r + k))."
+    - source: "Theorem 6 (paper/mathoverflow_280307.tex); quasi-polynomiality of period l, degree l - 1, and universal leading term"
+      lean: "Mathoverflow280307.b_quasiPolynomial"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves for every l >= 2 and 0 <= r < l existence of P in Q[X] with natDegree = l - 1 and leadingCoeff = (2 l)^(l - 1) / l! such that b_{q l + r, l}(K) = P(q) for every field K and q >= 1."
+    - source: "Theorem 7 (paper/mathoverflow_280307.tex); four single-binomial Fuss-Catalan residue families"
+      lean: "Mathoverflow280307.b_fussCatalan_families"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves single-binomial closed forms for b_{q l + r, l} across all q >= 1, l >= 2 in the four boundary residue classes r in {0, 1, l - 2, l - 1} (with l >= 3 for r = l - 2)."
+    - source: "Theorem 8(1) (paper/mathoverflow_280307.tex); hereditary diagonal b_{n, n} = C_n (OEIS A000108)"
+      lean: "Mathoverflow280307.b_diag_catalan"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves b K n n = C(2n, n) / (n + 1) for every field K and all n >= 2."
+    - source: "Theorem 8(2) (paper/mathoverflow_280307.tex); radical-square-zero row b_{n, 2} = n"
+      lean: "Mathoverflow280307.b_two"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves b K n 2 = n for every field K and all n >= 2."
+    - source: "Theorem 8(3) (paper/mathoverflow_280307.tex); exact formula b_{n, 3} = floor(n(2n - 1) / 3) (OEIS A320259)"
+      lean: "Mathoverflow280307.b_three"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves b K n 3 = n * (2n - 1) / 3 for every field K and all n >= 3."
+    - source: "Theorem 8(4) (paper/mathoverflow_280307.tex); existence of the OEIS A022941 complementary sequence"
+      lean: "Mathoverflow280307.exists_isA022941"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves non-vacuous existence of a sequence a : Nat -> Nat satisfying the complementary recurrence specification IsA022941."
+    - source: "Theorem 8(4) (paper/mathoverflow_280307.tex); refutation of the OEIS A022941 conjecture at n = 11"
+      lean: "Mathoverflow280307.b_three_a022941"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves for every field K and every sequence a satisfying IsA022941 that b K n 3 = a n for 3 <= n <= 10 (values 5, 9, 15, 22, 30, 40, 51, 63), whereas b K 11 3 = 77 and a 11 = 76, so b K 11 3 != a 11."
+    - source: "Theorem 8(5) (paper/mathoverflow_280307.tex); exact closed formula for row l = 4"
+      lean: "Mathoverflow280307.b_four"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves b K n 4 equals n(n - 1)(2n - 1) / 6 for n = 0, 3 (mod 4), (n - 1)(n + 1)(2n - 3) / 6 for n = 1 (mod 4), and n(n - 2)(2n + 1) / 6 for n = 2 (mod 4), for all n >= 4."
+    - source: "Theorem 8(6) (paper/mathoverflow_280307.tex); proof of the OEIS A071724 conjecture on the first subdiagonal l = n - 1"
+      lean: "Mathoverflow280307.b_sub_one"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves b K n (n - 1) = 3 * C(2n - 2, n - 2) / (n + 1) = C_n - C_{n - 1} for every field K and all n >= 3."
+    - source: "Theorem 8(7) (paper/mathoverflow_280307.tex); exact closed formula on the second subdiagonal l = n - 2"
+      lean: "Mathoverflow280307.b_sub_two"
+      module: "Mathoverflow280307"
+      status: "proved"
+      note: "Proves b K n (n - 2) = 2(n - 3)(17 n^2 - 48 n + 40) C(2n - 6, n - 3) / ((n - 2)(n - 1) n (n + 1)) = C_n - 2 C_{n-1} + C_{n-2} - 2 C_{n-3} for every field K and all n >= 4."

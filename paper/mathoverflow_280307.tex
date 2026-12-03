@@ -1,0 +1,905 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+
+\setlist[enumerate]{leftmargin=2.2em,itemsep=2pt,topsep=4pt}
+\setlist[itemize]{leftmargin=1.8em,itemsep=2pt,topsep=4pt}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}[section]
+\newtheorem{corollary}[lemma]{Corollary}
+
+\theoremstyle{remark}
+\newtheorem{remark}[lemma]{Remark}
+\raggedbottom
+
+\numberwithin{equation}{section}
+
+\newcommand{\leandecl}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\Ext}{\mathrm{Ext}}
+\newcommand{\Hom}{\mathrm{Hom}}
+\newcommand{\End}{\mathrm{End}}
+\newcommand{\rad}{\mathrm{rad}}
+\newcommand{\gldim}{\mathrm{gldim}}
+\newcommand{\pd}{\mathrm{pd}}
+\newcommand{\addcat}{\mathrm{add}}
+\newcommand{\rk}{\mathrm{rk}}
+\newcommand{\op}{\mathrm{op}}
+\newcommand{\id}{\mathrm{id}}
+
+\title[Generalised Tilting Modules over Linear Nakayama Algebras]{Exact Enumeration of Generalised Tilting Modules\\over Homogeneous Linear Nakayama Algebras}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 16G10, 05A15; Secondary 16E10, 16E30, 18G15, 05A19.}
+\keywords{Generalised tilting module, Miyashita tilting module, homogeneous linear Nakayama algebra, truncated upper triangular matrix algebra, graded noncrossing spanning tree, Fuss--Catalan--Raney numbers, bivariate generating function, quasi-polynomial, Lean 4.}
+
+\begin{document}
+
+\begin{abstract}
+Let $K$ be an arbitrary field, let $n \ge 2$ and $2 \le l \le n$ be integers, let $A_n(K)$ denote the $K$-algebra of $n \times n$ upper triangular matrices over $K$ with Jacobson radical $J$, and let $B_{n, l}(K) = A_n(K) / J^l$ be the corresponding homogeneous linear Nakayama algebra of global dimension $g$. Resolving a question of Mare (MathOverflow~280307, 2017), we determine the exact number $b_{n, l}$ of isomorphism classes of basic finitely generated $B_{n, l}(K)$-modules $M$ having $n$ pairwise non-isomorphic indecomposable direct summands and satisfying $\Ext^i_{B_{n, l}(K)}(M, M) = 0$ for all $1 \le i \le g$. We prove first that these modules coincide with the basic Miyashita tilting modules of arbitrary finite projective dimension over $B_{n, l}(K)$ and stand in explicit field-independent bijection with capacity-graded noncrossing spanning trees on $\{0, 1, \dots, l - 1\}$. For every integer $q \ge 1$, the bivariate generating function $G_q(X, Y) = \sum_{r, s \ge 0} b_{q(r + s + 1) + r,\, r + s + 1} X^r Y^s$ satisfies the linear Fuss--Catalan identity $(Y - X F_{2q + 2}(X) F_{2q}(Y)) G_q(X, Y) = F_{2q}(Y) - F_{2q + 2}(X)$, where $F_p(Z) = 1 + Z F_p(Z)^p$. Writing $n = q l + r$ with $q = \lfloor n / l \rfloor \ge 1$ and $0 \le r < l$, and setting $R_p(m, k) = \frac{m}{p k + m} \binom{p k + m}{k}$ for $k \ge 1$ with $R_p(m, 0) = 1$, this yields the closed formula
+\[
+b_{n, l} = \sum_{k = 0}^{r} \bigl(R_{2q + 2}(k, r - k) R_{2q}(k + 1, l - r + k)
+  - R_{2q + 2}(k + 1, r - k) R_{2q}(k, l - r + k)\bigr).
+\]
+Consequently, for each fixed $l \ge 2$, the function $n \mapsto b_{n, l}$ is a quasi-polynomial of period $l$ and degree $l - 1$ with leading term $(2^{l - 1} / l!)\, n^{l - 1}$; the four boundary residue classes $r \in \{0, 1, l - 2, l - 1\}$ collapse to single-binomial Fuss--Catalan expressions; $b_{n, 3} = \lfloor n(2n - 1) / 3 \rfloor$, matching the complementary sequence $a(n)$ of OEIS~A022941 for $3 \le n \le 10$ before diverging at $b_{11, 3} = 77 \ne 76 = a(11)$; $b_{n, n - 1} = \frac{3}{n + 1} \binom{2n - 2}{n - 2} = C_n - C_{n - 1}$ for all $n \ge 3$, proving the OEIS~A071724 conjecture; and explicit closed formulas follow for $b_{n, 4}$ and $b_{n, n - 2}$. All definitions, lemmas, and theorems have been formalized and mechanically verified in Lean~4 over Mathlib.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and statement of results}\label{sec:intro}
+
+\subsection{Background and problem formulation}\label{subsec:bg}
+
+Let $K$ be a field and let $n \ge 2$ be an integer. Denote by $A_n = A_n(K)$ the $K$-algebra of $n \times n$ upper triangular matrices over $K$ and by $J = \rad(A_n)$ its Jacobson radical, the two-sided ideal of strictly upper triangular matrices. For each integer $l$ with $2 \le l \le n$, the quotient
+\[
+B_{n, l} = B_{n, l}(K) = A_n(K) / J^l
+\]
+is the homogeneous linear Nakayama algebra of rank $n$ and Kupisch length $l$: in quiver terms, $B_{n, l}$ is isomorphic to the bound path algebra of the linearly oriented $A_n$-quiver modulo all paths of length $l$; see \cite[Chapter~V]{ASS06} for the structure theory of Nakayama algebras. Anti-transposition across the anti-diagonal defines a $K$-algebra isomorphism $B_{n, l}(K) \cong B_{n, l}(K)^{\op}$, so every enumeration of finitely generated left $B_{n, l}(K)$-modules coincides with the corresponding enumeration of right modules.
+
+Let $g = \gldim(B_{n, l})$ denote the left global dimension of $B_{n, l}$. Following the question posed by Mare on MathOverflow on September~4, 2017 \cite{Mar17b} (as a sequel to the classical $1$-tilting question \cite{Mar17a}), a finitely generated left $B_{n, l}$-module $M$ is called a \emph{basic generalised tilting module} if $M$ is basic (multiplicity-free), decomposes into a direct sum of $n$ pairwise non-isomorphic indecomposable $B_{n, l}$-modules, and satisfies
+\[
+\Ext^i_{B_{n, l}}(M, M) = 0 \qquad \text{for all } 1 \le i \le g.
+\]
+Write $b_{n, l}$ (or $b_{n, l}(K)$ when emphasizing the ground field) for the number of isomorphism classes of basic generalised tilting $B_{n, l}$-modules. Since $B_{n, l}$ has finite global dimension $g$, the vanishing condition holds automatically for all $i > g$ as well. As established in Theorem~\ref{thm:miyashita} below, a basic finitely generated $B_{n, l}$-module is a basic generalised tilting module in this sense if and only if it is a basic tilting module of finite projective dimension in the sense of Miyashita \cite{Miy86} and Happel \cite[Chapter~III]{Hap88}, that is, a basic finitely generated self-orthogonal module $M$ of finite projective dimension for which the regular module ${}_{B_{n, l}} B_{n, l}$ admits a finite exact coresolution by modules in $\addcat(M)$; compare also Auslander and Reiten \cite{AR91} for the closely related theory of cotilting and contravariantly finite subcategories.
+
+Whereas classical $1$-tilting modules ($\pd(M) \le 1$) and support $\tau$-tilting modules over Nakayama algebras are governed directly by Catalan combinatorics---specifically, $B_{n, l}$ has $C_l$ basic classical $1$-tilting modules \cite{Mar17a}, while Adachi \cite{Ada16} and Gao and Schiffler \cite{GS20} classified and enumerated $\tau$-tilting and support $\tau$-tilting modules over Nakayama algebras---the enumeration of generalised tilting modules of unbounded projective dimension displays a rich arithmetic dependence on the quotient and remainder of $n$ modulo $l$. Piecewise-hereditary and Auslander--Gorenstein homological properties of homogeneous linear Nakayama algebras were studied by Happel and Seidel \cite{HS10} and by Chan, Iyama, and Marczinzik \cite{CIM19}, and Adachi, Chan, Kimura, and Tsukamoto \cite{ACKT25} recently investigated Miyashita tilting modules for quadratic linear Nakayama algebras (whose only homogeneous members are the radical-square-zero algebras $B_{n, 2}$ with $b_{n, 2} = n$). For general $2 \le l \le n$, the problem \cite{Mar17b} of finding an exact closed form for $b_{n, l}$ remained open.
+
+In \cite{Mar17b}, Mare recorded the extreme cases $b_{n, n} = C_n = \frac{1}{n + 1} \binom{2n}{n}$ (OEIS~A000108 \cite{OEIS}) and $b_{n, 2} = n$, together with two OEIS conjectures and two unidentified empirical sequences:
+\begin{enumerate}[label=(\arabic*)]
+\item whether $b_{n, 3}$ ($5, 9, 15, 22, 30, 40, 51, 63, \dots$ for $n \ge 3$) equals the complementary recurrence sequence OEIS~A022941 \cite{OEIS}, defined by $a(1) = 1$, $a(2) = 2$, and $a(n) = a(n - 1) + c(n - 2)$ for $n \ge 3$, where $c(1) < c(2) < \cdots$ lists the positive integers outside $\{a(k) : k \ge 1\}$;
+\item whether $b_{n, n - 1}$ ($3, 9, 28, 90, 297, \dots$ for $n \ge 3$) coincides with OEIS~A071724 \cite{OEIS}, given at index $m = n - 1 \ge 2$ by $\mathrm{A071724}(n - 1) = \frac{3}{n + 1} \binom{2n - 2}{n - 2}$, the number of standard Young tableaux of two-row shape $(n, n - 2)$ (written with shifted index $m = n - 1$ as shape $(m + 1, m - 1)$ in \cite{Mar17b});
+\item the row $l = 4$, beginning $14, 28, 52, 91, \dots$ for $n = 4, 5, 6, 7$;
+\item the second subdiagonal $l = n - 2$, beginning $4, 15, 52, 179, \dots$ for $n = 4, 5, 6, 7$.
+\end{enumerate}
+In this paper we give a complete, self-contained resolution of all parts of \cite{Mar17b} over an arbitrary field $K$.
+
+\subsection{Main theorems}\label{subsec:main}
+
+Throughout, for integers $p, m, k \ge 0$, denote the Fuss--Catalan--Raney number (see Gould \cite{Gou56}, Raney \cite{Ran60}, and Graham, Knuth, and Patashnik \cite[Section~7.5]{GKP94}) by
+\begin{equation}\label{eq:raney}
+R_p(m, k) = \begin{cases}
+  1, & \text{if } k = 0, \\
+  \dfrac{m}{p k + m} \dbinom{p k + m}{k}, & \text{if } k \ge 1,
+\end{cases}
+\end{equation}
+so that $R_p(0, 0) = 1$, $R_p(0, k) = 0$ for all $k \ge 1$, and $R_p(m, k) \in \mathbb{Z}_{\ge 0}$ for all $p, m, k \ge 0$. For each $p \ge 0$, let
+\[
+F_p(Z) = \sum_{k = 0}^{\infty} R_p(1, k) Z^k \in \mathbb{Z}[[Z]]
+\]
+be the Fuss--Catalan formal power series, uniquely characterized by the functional equation $F_p(Z) = 1 + Z F_p(Z)^p$ (\leandecl{fussCatalanSeries_eq} in the namespace \leandecl{Mathoverflow280307}, as for all Lean declarations named below). Write $C_m = \frac{1}{m + 1} \binom{2m}{m}$ for the $m$-th Catalan number.
+
+Our first two theorems establish the homological foundations for $B_{n, l}(K)$ from first principles.
+
+\begin{theorem}[Exact global dimension; \leandecl{globalDim_nakayamaAlgebra}]\label{thm:gldim}
+For every field $K$ and all integers $2 \le l \le n$, every (not necessarily finitely generated) left $B_{n, l}(K)$-module has projective dimension at most $g_{n, l}$, and
+\[
+\gldim(B_{n, l}(K)) = g_{n, l} = \begin{cases}
+  2 \lfloor (n - 1) / l \rfloor, & \text{if } l \mid (n - 1), \\
+  2 \lfloor (n - 1) / l \rfloor + 1, & \text{if } l \nmid (n - 1).
+\end{cases}
+\]
+\end{theorem}
+
+\begin{theorem}[Miyashita equivalence; \leandecl{isGeneralisedTilting_iff_isMiyashitaTilting}]\label{thm:miyashita}
+For every field $K$, all integers $2 \le l \le n$, and every left $B_{n, l}(K)$-module $M$, the module $M$ is a basic generalised tilting module if and only if $M$ is basic and a Miyashita tilting module, namely $M$ is finitely generated with $\pd_{B_{n, l}(K)}(M) < \infty$, $\Ext^i_{B_{n, l}(K)}(M, M) = 0$ for all $i \ge 1$, and there exists an exact sequence
+\[
+0 \longrightarrow B_{n, l}(K) \longrightarrow T_0 \longrightarrow T_1 \longrightarrow \cdots \longrightarrow T_m \longrightarrow 0
+\]
+with $m \ge 0$ and $T_0, \dots, T_m \in \addcat(M)$.
+\end{theorem}
+
+To state the combinatorial bijection, write $n = q l + r$ with $q = \lfloor n / l \rfloor \ge 1$ and $0 \le r < l$. For integers $0 \le x < y < l$, define the \emph{two-block height capacity}
+\begin{equation}\label{eq:arccap}
+H_{q, r}(x, y) = \begin{cases}
+  2q, & \text{if } y \le r, \\
+  2q - 1, & \text{if } x \le r < y, \\
+  2q - 2, & \text{if } r < x.
+\end{cases}
+\end{equation}
+A \emph{capacity-graded noncrossing spanning tree} of type $(n, l)$ is a set $T$ of $l - 1$ triples $(x, y, h) \in \mathbb{Z}_{\ge 0}^3$ with $0 \le x < y < l$ and $0 \le h \le H_{q, r}(x, y)$ such that any two distinct triples $(x_1, y_1, h_1), (x_2, y_2, h_2) \in T$ satisfy:
+\begin{itemize}
+\item \emph{(distinctness)} $(x_1, y_1) \ne (x_2, y_2)$;
+\item \emph{(noncrossing)} neither $x_1 < x_2 < y_1 < y_2$ nor $x_2 < x_1 < y_2 < y_1$;
+\item \emph{(coterminal monotonicity)} if $x_1 = x_2$ and $y_1 < y_2$, then $h_1 \le h_2$; and if $y_1 = y_2$ and $x_1 < x_2$, then $h_1 \le h_2$;
+\item \emph{(serial descent)} if $y_1 = x_2$, then $h_2 < h_1$; and if $y_2 = x_1$, then $h_1 < h_2$.
+\end{itemize}
+Denote by $\mathcal{T}_{n, l}$ the finite set of capacity-graded noncrossing spanning trees of type $(n, l)$. As shown in Lemma~\ref{lem:acyclic}, these four local conditions automatically preclude undirected cycles in the underlying graph of $T$, so every $T \in \mathcal{T}_{n, l}$ is a spanning tree on $\{0, 1, \dots, l - 1\}$.
+
+\begin{theorem}[Tree bijection; \leandecl{b_eq_card_gradedNoncrossingTrees}, \leandecl{b_field_independent}]\label{thm:trees}
+For every field $K$ and all integers $2 \le l \le n$, the set of isomorphism classes of basic generalised tilting $B_{n, l}(K)$-modules is finite and in explicit bijection with $\mathcal{T}_{n, l}$. In particular, $b_{n, l}(K) = |\mathcal{T}_{n, l}|$ depends only on $(n, l)$ and is independent of the ground field $K$ (including its characteristic and universe level).
+\end{theorem}
+
+For each integer $q \ge 1$, assemble all counts with fixed quotient $\lfloor n / l \rfloor = q$ into the bivariate formal power series
+\begin{equation}\label{eq:gfdef}
+G_q(X, Y) = \sum_{r = 0}^{\infty} \sum_{s = 0}^{\infty} b_{q(r + s + 1) + r,\, r + s + 1} X^r Y^s \in (\mathbb{Z}[[X]])[[Y]],
+\end{equation}
+with the convention $b_{q, 1} = 1$ at $(r, s) = (0, 0)$ (so that for $l = r + s + 1 \ge 2$ one has $r = n \bmod l$ and $s = l - 1 - r$).
+
+\begin{theorem}[Bivariate generating function; \leandecl{generatingFunction_identity}]\label{thm:gf}
+For every field $K$ and every integer $q \ge 1$, the series $G_q(X, Y)$ satisfies
+\begin{equation}\label{eq:gf}
+\bigl(Y - X F_{2q + 2}(X) F_{2q}(Y)\bigr) G_q(X, Y) = F_{2q}(Y) - F_{2q + 2}(X)
+\end{equation}
+in $(\mathbb{Z}[[X]])[[Y]]$, and is uniquely determined by \eqref{eq:gf}.
+\end{theorem}
+
+\begin{theorem}[Universal Raney closed formula; \leandecl{mathoverflow_280307}]\label{thm:main}
+For every field $K$ and all integers $2 \le l \le n$, write $q = \lfloor n / l \rfloor \ge 1$ and $r = n \bmod l \in \{0, 1, \dots, l - 1\}$. Then
+\begin{equation}\label{eq:closed}
+b_{n, l} = \sum_{k = 0}^{r} \bigl(R_{2q + 2}(k, r - k) R_{2q}(k + 1, l - r + k)
+  - R_{2q + 2}(k + 1, r - k) R_{2q}(k, l - r + k)\bigr).
+\end{equation}
+\end{theorem}
+
+\begin{theorem}[Quasi-polynomiality of period $l$; \leandecl{b_quasiPolynomial}]\label{thm:quasipoly}
+For every integer $l \ge 2$ and every residue $0 \le r < l$, there exists a unique polynomial $P_{l, r}(Q) \in \mathbb{Q}[Q]$ of degree $l - 1$ and leading coefficient $(2l)^{l - 1} / l!$ such that $b_{q l + r, l}(K) = P_{l, r}(q)$ for every field $K$ and every integer $q \ge 1$. Equivalently, for fixed $l \ge 2$, the sequence $n \mapsto b_{n, l}$ ($n \ge l$) is a quasi-polynomial of period $l$ and degree $l - 1$ with residue-independent leading asymptotic
+\[
+b_{n, l} = \frac{2^{l - 1}}{l!}\, n^{l - 1} + O_l(n^{l - 2}) \qquad (n \to \infty).
+\]
+\end{theorem}
+
+\begin{theorem}[Four Fuss--Catalan families; \leandecl{b_fussCatalan_families}]\label{thm:fuss}
+For every field $K$ and all integers $q \ge 1$ and $l \ge 2$:
+\begin{enumerate}[label=(\arabic*)]
+\item \emph{(residue $r = 0$)} $b_{q l,\, l} = \dfrac{1}{l} \dbinom{2 q l}{l - 1}$;
+\item \emph{(residue $r = 1$)} $b_{q l + 1,\, l} = \dfrac{2q + 1}{l - 1} \dbinom{2 q l}{l - 2}$;
+\item \emph{(residue $r = l - 2$, for $l \ge 3$)} $b_{q l + l - 2,\, l} = \dfrac{2q}{l - 1} \dbinom{2(q + 1) l - 3}{l - 2}$;
+\item \emph{(residue $r = l - 1$)} $b_{q l + l - 1,\, l} = \dfrac{1}{l} \dbinom{2(q + 1) l - 2}{l - 1}$.
+\end{enumerate}
+\end{theorem}
+
+Because every residue $0 \le r < l$ belongs to $\{0, 1, l - 2, l - 1\}$ when $l \in \{2, 3, 4\}$, Theorem~\ref{thm:fuss} yields single-product formulas for all $l \le 4$. By contrast, for $l = 5$ and $r = 2$, Theorem~\ref{thm:main} gives
+\[
+b_{5q + 2, 5} = \frac{1}{6}\, q(2q + 1)(250 q^2 + 125 q - 17) \qquad (q \ge 1),
+\]
+whose quadratic factor has non-square discriminant $125^2 + 4 \cdot 250 \cdot 17 = 32625 = 15^2 \cdot 145$ and is therefore irreducible over $\mathbb{Q}$; hence $P_{l, r}(Q)$ does not split into linear factors over $\mathbb{Q}$ for general $2 \le r \le l - 3$.
+
+\begin{theorem}[Explicit sequences and both OEIS conjectures of \cite{Mar17b}]\label{thm:seqs}
+Let $K$ be any field.
+\begin{enumerate}[label=(\arabic*)]
+\item \emph{(Diagonal $l = n$; \leandecl{b_diag_catalan})} For all $n \ge 2$, $b_{n, n} = C_n = \frac{1}{n + 1} \binom{2n}{n}$ (OEIS~A000108 \cite{OEIS}).
+\item \emph{(Row $l = 2$; \leandecl{b_two})} For all $n \ge 2$, $b_{n, 2} = n$.
+\item \emph{(Row $l = 3$; \leandecl{b_three})} For all $n \ge 3$, $b_{n, 3} = \lfloor n(2n - 1) / 3 \rfloor = \mathrm{A320259}(n - 1)$ \cite{OEIS}, namely $n(2n - 1) / 3$ for $n \equiv 0, 2 \pmod{3}$ and $(n - 1)(2n + 1) / 3$ for $n \equiv 1 \pmod{3}$.
+\item \emph{(Refutation of the A022941 conjecture; \leandecl{exists_isA022941}, \leandecl{b_three_a022941})} The complementary sequence $a(n)$ of OEIS~A022941 \cite{OEIS} exists, is unique, and agrees with $b_{n, 3}$ for all $3 \le n \le 10$ (with common values $5, 9, 15, 22, 30, 40, 51, 63$), whereas $b_{11, 3} = 77$ and $a(11) = 76$, so $b_{11, 3} \ne a(11)$.
+\item \emph{(Row $l = 4$; \leandecl{b_four})} For all $n \ge 4$,
+\[
+b_{n, 4} = \begin{cases}
+  n(n - 1)(2n - 1) / 6, & \text{if } n \equiv 0 \text{ or } 3 \pmod{4}, \\
+  (n - 1)(n + 1)(2n - 3) / 6, & \text{if } n \equiv 1 \pmod{4}, \\
+  n(n - 2)(2n + 1) / 6, & \text{if } n \equiv 2 \pmod{4}.
+\end{cases}
+\]
+\item \emph{(Proof of the A071724 conjecture, $l = n - 1$; \leandecl{b_sub_one})} For all $n \ge 3$,
+\[
+b_{n, n - 1} = \frac{3}{n + 1} \binom{2n - 2}{n - 2} = C_n - C_{n - 1} = \mathrm{A071724}(n - 1).
+\]
+\item \emph{(Second subdiagonal $l = n - 2$; \leandecl{b_sub_two})} For all $n \ge 4$,
+\[
+b_{n, n - 2} = \frac{2(n - 3)(17 n^2 - 48 n + 40)}{(n - 2)(n - 1) n (n + 1)} \binom{2n - 6}{n - 3}
+  = C_n - 2 C_{n - 1} + C_{n - 2} - 2 C_{n - 3}.
+\]
+\end{enumerate}
+\end{theorem}
+
+Table~\ref{tab:values} records the complete triangle of values $b_{n, l}$ for $2 \le l \le n \le 11$, displaying all six sequences and the first discrepancy $b_{11, 3} = 77 \ne 76 = \mathrm{A022941}(11)$.
+
+\begin{table}[ht]
+\centering
+\caption{Exact counts $b_{n, l}$ of basic generalised tilting $B_{n, l}(K)$-modules for $2 \le l \le n \le 11$.}\label{tab:values}
+\small
+\setlength{\tabcolsep}{4.8pt}
+\begin{tabular}{@{}rrrrrrrrrrr@{}}
+\toprule
+$n \backslash l$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ & $9$ & $10$ & $11$ \\
+\midrule
+$2$  & $2$  &      &       &        &        &        &         &         &         &         \\
+$3$  & $3$  & $5$  &       &        &        &        &         &         &         &         \\
+$4$  & $4$  & $9$  & $14$  &        &        &        &         &         &         &         \\
+$5$  & $5$  & $15$ & $28$  & $42$   &        &        &         &         &         &         \\
+$6$  & $6$  & $22$ & $52$  & $90$   & $132$  &        &         &         &         &         \\
+$7$  & $7$  & $30$ & $91$  & $179$  & $297$  & $429$  &         &         &         &         \\
+$8$  & $8$  & $40$ & $140$ & $340$  & $620$  & $1001$ & $1430$  &         &         &         \\
+$9$  & $9$  & $51$ & $200$ & $612$  & $1241$ & $2167$ & $3432$  & $4862$  &         &         \\
+$10$ & $10$ & $63$ & $280$ & $969$  & $2394$ & $4505$ & $7644$  & $11934$ & $16796$ &         \\
+$11$ & $11$ & $77$ & $385$ & $1425$ & $4389$ & $9079$ & $16362$ & $27196$ & $41990$ & $58786$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Overview of the proof}\label{subsec:overview}
+
+Section~\ref{sec:modules} identifies $J = \rad(A_n)$ and $J^d$, classifies the finitely generated indecomposable $B_{n, l}$-modules as the interval modules $M(a, b)$ ($0 \le a \le b < n$, $b - a < l$) together with uniqueness of direct-sum multiplicities, derives the exact minimal syzygy criterion for $\Ext^k_{B_{n, l}}(M(I), M(J))$, and proves Theorem~\ref{thm:gldim}.
+
+Section~\ref{sec:trees} factors out the $n - l + 1$ projective-injective summands common to every basic generalised tilting module, introduces residue-height coordinates $(x, y, h)$ on the non-projective-injective interval modules, and establishes a parity-free $\Ext^k$ formula (Lemma~\ref{lem:extparity}): because the syzygy operator shifts $h \mapsto h + 1$ while preserving the unordered residue pair $\{x, y\}$, mutual vanishing of $\Ext^k$ over all $k \ge 1$ collapses to the four local compatibility rules defining $\mathcal{T}_{n, l}$. A minimal-span cycle elimination proves acyclicity and gives Theorem~\ref{thm:trees}. Theorem~\ref{thm:miyashita} then follows by combining an explicit spanning-tree coresolution of ${}_{B_{n, l}} B_{n, l}$ (lifting each edge of $T$ to top height via projective-injective covers and walking along tree paths to the root $r = n \bmod l$) with an additive telescoping dimension-vector functional for the converse.
+
+Section~\ref{sec:gf} enumerates $\mathcal{T}_{n, l}$. The boundary-constrained counts $D_{q, r}(L, R; a, b)$ on $[L, R]$ satisfy complementary left-bridge and right-bridge recurrences (Lemma~\ref{lem:bridge}). On the homogeneous blocks $[0, r]$ (capacity $2q$) and $[r + 1, l - 1]$ (capacity $2q - 2$), induction and the Rothe--Hagen convolution evaluate $D_{q, r}$ as single Raney numbers $R_{2q + 2}(a - b + 1, R - L)$ and $R_{2q}(a - b + 1, R - L)$. Across the interface between $r$ and $r + 1$, the boundary-filtered generating series $\Phi(a)$, $\Phi_+(a)$, and $\Psi_+(b)$ satisfy a coupled linear system of depth $2q$ (Lemma~\ref{lem:interface}). Eliminating $\Phi_+$ and $\Psi_+$ reduces the tail sums $S(a) = \sum_{j = a}^{2q - 1} \Phi(j)$ to the constant-coefficient recurrence
+\[
+A B\, S(a - 1) = (A + B) S(a) - S(a + 1) \qquad (1 \le a \le 2q - 1),
+\]
+where $A = F_{2q + 2}(X)$ and $B = F_{2q}(Y)$. Its closed solution combines with the $a = 0$ boundary relation and the top-height factorization $\Phi(2q) = A \Phi(2q - 1)$ to prove Theorem~\ref{thm:gf}.
+
+Section~\ref{sec:closed} proves that the Raney-difference series $H_q(X, Y)$ obeys the same equation $(Y - X A B) H_q = B - A$ via a diagonal-shift symmetry of Raney convolutions (Lemma~\ref{lem:diagshift}), establishing Theorem~\ref{thm:main} and deducing Theorems~\ref{thm:quasipoly}, \ref{thm:fuss}, and~\ref{thm:seqs}. Section~\ref{sec:lean} documents the Lean~4 formalization.
+
+\section{Module theory, extensions, and global dimension}\label{sec:modules}
+
+\subsection{Radical filtration and path basis}\label{subsec:radical}
+
+Fix a field $K$ and integers $n, l \ge 1$. Write $E_{i, j} \in A_n(K)$ ($0 \le i \le j < n$) for the standard matrix units, and for each $d \ge 0$ let
+\[
+I_d = \{M \in A_n(K) : M_{i, j} = 0 \text{ whenever } j < i + d\}.
+\]
+Each $I_d$ is a two-sided ideal of $A_n(K)$ with $I_0 = A_n(K)$ and $I_d = 0$ for $d \ge n$.
+
+\begin{lemma}[Jacobson radical and its powers]\label{lem:rad}
+We have $\rad(A_n(K)) = I_1$ and $\rad(A_n(K))^d = I_d$ for every $d \ge 0$.
+\end{lemma}
+
+\begin{proof}
+If $M \in I_1$ and $X \in A_n(K)$, then $X M \in I_1$ satisfies $(X M)^n = 0$, so $1 - X M$ is a unit with inverse $\sum_{t = 0}^{n - 1} (X M)^t$; thus $I_1 \subseteq \rad(A_n(K))$. Conversely, if $M \in \rad(A_n(K))$ had a nonzero diagonal entry $M_{i, i} \ne 0$, setting $X = -M_{i, i}^{-1} E_{i, i} \in A_n(K)$ would give $(1 - X M)_{i, i} = 0$, contradicting invertibility of $1 - X M$ since the $i$-th diagonal entry $A_n(K) \to K$ is a ring homomorphism. Thus $\rad(A_n(K)) = I_1$. Next, $I_1^d \subseteq I_d$ follows by induction on $d$ from $I_d I_1 \subseteq I_{d + 1}$; conversely, if $j \ge i + d + 1$, then $E_{i, j} = E_{i, j - 1} E_{j - 1, j} \in I_d I_1 = I_1^{d + 1}$, yielding $I_d = I_1^d$.
+\end{proof}
+
+Reversing indices via $\rho(p) = n - 1 - p$ ($0 \le p < n$), define for each $0 \le p \le q < n$ the \emph{path element} $u_{p, q} \in B_{n, l}$ as the coset of $E_{\rho(q), \rho(p)}$ modulo $J^l = I_l$, and put $e_p = u_{p, p}$. Then $e_0, \dots, e_{n - 1}$ are pairwise orthogonal idempotents summing to $1$; $u_{q, s} u_{p, q} = u_{p, s}$ for $p \le q \le s < n$ while $u_{q', s} u_{p, q} = 0$ for $q \ne q'$; $u_{p, q} = 0$ if and only if $q - p \ge l$; and $\{u_{p, q} : 0 \le p \le q < n,\, q - p < l\}$ is a $K$-basis of $B_{n, l}$.
+
+\subsection{Interval modules and Krull--Schmidt classification}\label{subsec:ks}
+
+Set $\mathcal{I}_{n, l} = \{(a, b) \in \mathbb{Z}^2 : 0 \le a \le b < n,\, b - a < l\}$. For $I = (a, b) \in \mathcal{I}_{n, l}$, define the \emph{interval module} $M(I) = M(a, b)$ to be the $K$-vector space with basis $\{v_s : a \le s \le b\}$ on which the coset of $M \in A_n(K)$ acts by $(M \cdot v)_s = \sum_{t = a}^{b} M_{\rho(s), \rho(t)} v_t$; this vanishes on $I_l$ since $s - t \le b - a < l$, and satisfies
+\[
+u_{p, q} \cdot v_s = \begin{cases}
+  v_q, & \text{if } s = p \text{ and } a \le q \le b, \\
+  0, & \text{otherwise.}
+\end{cases}
+\]
+In particular, $M(a, b) = B_{n, l} v_a$ is cyclic with top generator $v_a$ ($e_a v_a = v_a$) and dimension $b - a + 1$.
+
+\begin{lemma}[Homomorphisms, indecomposability, and Krull--Schmidt decomposition]\label{lem:ks}
+Let $K$ be a field and let $n, l \ge 1$.
+\begin{enumerate}[label=(\arabic*)]
+\item For $I = (a_1, b_1)$ and $J = (a_2, b_2)$ in $\mathcal{I}_{n, l}$, one has $\dim_K \Hom_{B_{n, l}}(M(I), M(J)) = 1$ if $a_2 \le a_1 \le b_2 \le b_1$, spanned by the standard map $\sigma_{I, J}$ sending $v_s \mapsto v_s$ for $a_1 \le s \le b_2$ and $v_s \mapsto 0$ for $b_2 < s \le b_1$, and $\Hom_{B_{n, l}}(M(I), M(J)) = 0$ otherwise.
+\item Each $M(I)$ is indecomposable with $\End_{B_{n, l}}(M(I)) \cong K$, and $M(I) \cong M(J)$ if and only if $I = J$.
+\item Every finitely generated left $B_{n, l}$-module $N$ decomposes as $N \cong \bigoplus_{j = 1}^{m} M(I_j)$ for some $m \ge 0$ and $I_1, \dots, I_m \in \mathcal{I}_{n, l}$, with multiplicities uniquely determined by $N$. In particular, every finitely generated indecomposable $B_{n, l}$-module is isomorphic to $M(I)$ for a unique $I \in \mathcal{I}_{n, l}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Every $f \in \Hom_{B_{n, l}}(M(I), M(J))$ is determined by $w = f(v_{a_1})$, which satisfies $e_{a_1} w = w$ and, whenever $b_1 + 1 < n$ and $b_1 + 1 - a_1 < l$, also $u_{a_1, b_1 + 1} w = f(u_{a_1, b_1 + 1} v_{a_1}) = 0$. The identity $e_{a_1} w = w$ forces $w = 0$ unless $a_2 \le a_1 \le b_2$, in which case $w = c v_{a_1}$ for some $c \in K$; if $b_1 < b_2$, then $b_1 + 1 \le b_2$ gives $b_1 + 1 - a_1 \le b_2 - a_2 < l$, so $0 = u_{a_1, b_1 + 1}(c v_{a_1}) = c v_{b_1 + 1}$ forces $c = 0$. When $a_2 \le a_1 \le b_2 \le b_1$, the map $\sigma_{I, J}$ is directly checked to be $B_{n, l}$-linear with $f = c \sigma_{I, J}$.
+
+(2) By (1), $\End_{B_{n, l}}(M(I)) = K \cdot \id_{M(I)}$ contains only the idempotents $0$ and $1$, so $M(I)$ is nontrivial and indecomposable; if $M(I) \cong M(J)$, both $a_2 \le a_1 \le b_2 \le b_1$ and $a_1 \le a_2 \le b_1 \le b_2$ hold, giving $I = J$.
+
+(3) Let $k(N) \le l$ be the least integer $k \ge 0$ such that $u_{p, q} N = 0$ whenever $q - p \ge k$. We induct on $k(N)$, the case $k(N) = 0$ being $N = 0$. Assume $k(N) = k + 1$ with $0 \le k < l$. Since $N$ is finitely generated over the finite-dimensional $K$-algebra $B_{n, l}$, we have $\dim_K N < \infty$, and we induct on $\dim_K N$. If $u_{p, p + k} N = 0$ for all $p$ with $p + k < n$, then $k(N) \le k$ and the outer induction applies. Otherwise choose $a$ with $a + k < n$ and $x_0 \in N$ such that $y_0 = u_{a, a + k} x_0 \ne 0$, and select a $K$-linear functional $\varphi : N \to K$ with $\varphi(y_0) = 1$. Put $I = (a, a + k) \in \mathcal{I}_{n, l}$, and define $\pi : N \to M(I)$ by $\pi(z) = \sum_{s = a}^{a + k} \varphi(u_{s, a + k} z) v_s$ and $\sigma : M(I) \to N$ by $\sigma(v_s) = u_{a, s} x_0$. Because $u_{p, a + k} N = 0$ for $p < a$ (as $a + k - p \ge k + 1$) and $u_{a, q} x_0 = 0$ for $q > a + k$, both $\pi$ and $\sigma$ are $B_{n, l}$-linear and satisfy $\pi(\sigma(v_s)) = \varphi(u_{a, a + k} x_0) v_s = v_s$. Hence $N \cong M(I) \oplus \ker(\pi)$ with $\dim_K \ker(\pi) < \dim_K N$, closing the induction.
+
+For uniqueness, set $\rk_{a, b}(N) = \dim_K(u_{a, b} N)$ for $0 \le a \le b < n$ and $\rk_{a, b}(N) = 0$ otherwise. Each $\rk_{a, b}$ is isomorphism-invariant and additive on direct sums, and $\rk_{a, b}(M(a_I, b_I))$ equals $1$ if $a_I \le a \le b \le b_I$ and $0$ otherwise. By inclusion-exclusion, the multiplicity of $M(a, b)$ in $\bigoplus_{j = 1}^{m} M(I_j)$ equals $\rk_{a, b}(N) - \rk_{a - 1, b}(N) - \rk_{a, b + 1}(N) + \rk_{a - 1, b + 1}(N)$ (dropping terms with $a = 0$), so all multiplicities are uniquely determined.
+\end{proof}
+
+\subsection{Projective covers, syzygies, and exact extension criterion}\label{subsec:ext}
+
+For $0 \le a < n$, put $P(a) = M(a, \min(a + l - 1, n - 1))$. The decomposition $B_{n, l} = \bigoplus_{a = 0}^{n - 1} B_{n, l} e_a \cong \bigoplus_{a = 0}^{n - 1} P(a)$ shows that each $P(a)$ is projective, and by Lemma~\ref{lem:ks} an interval module $M(a, b)$ is projective if and only if $b = \min(a + l - 1, n - 1)$. Whenever $b < \min(a + l - 1, n - 1)$, define the \emph{syzygy interval}
+\[
+\Omega(a, b) = \bigl(b + 1,\, \min(a + l - 1, n - 1)\bigr) \in \mathcal{I}_{n, l},
+\]
+which fits into the canonical short exact sequence
+\[
+0 \longrightarrow M(\Omega(a, b)) \xrightarrow{\;\iota\;} P(a) \xrightarrow{\;\pi\;} M(a, b) \longrightarrow 0.
+\]
+
+\begin{lemma}[Extension criterion for interval modules]\label{lem:ext}
+Let $I = (a_1, b_1)$ and $J = (a_2, b_2)$ lie in $\mathcal{I}_{n, l}$.
+\begin{enumerate}[label=(\arabic*)]
+\item If $b_1 = \min(a_1 + l - 1, n - 1)$, then $\Ext^k_{B_{n, l}}(M(I), M(J)) = 0$ for all $k \ge 1$.
+\item Assume $b_1 < \beta_1 = \min(a_1 + l - 1, n - 1)$ and set $\Omega(I) = (b_1 + 1, \beta_1)$. Then $\Ext^1_{B_{n, l}}(M(I), M(J)) \ne 0$ if and only if
+\[
+a_1 < a_2 \le b_1 + 1 \le b_2 \le \beta_1,
+\]
+and for every $k \ge 2$ one has $\Ext^k_{B_{n, l}}(M(I), M(J)) \cong \Ext^{k - 1}_{B_{n, l}}(M(\Omega(I)), M(J))$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(1) and dimension shifting for $k \ge 2$ follow from projectivity of $P(a_1)$ and the contravariant long exact sequence of $0 \to M(\Omega(I)) \xrightarrow{\iota} P(a_1) \to M(I) \to 0$. For $k = 1$, exactness of $\Hom_{B_{n, l}}(P(a_1), M(J)) \xrightarrow{\iota^{\ast}} \Hom_{B_{n, l}}(M(\Omega(I)), M(J)) \to \Ext^1_{B_{n, l}}(M(I), M(J)) \to 0$ shows that $\Ext^1_{B_{n, l}}(M(I), M(J)) \ne 0$ if and only if $\iota^{\ast}$ fails to be surjective. By Lemma~\ref{lem:ks}(1), $\Hom_{B_{n, l}}(M(\Omega(I)), M(J)) \ne 0$ if and only if $a_2 \le b_1 + 1 \le b_2 \le \beta_1$ (spanned by $\sigma_{\Omega(I), J}$), whereas $\Hom_{B_{n, l}}(P(a_1), M(J)) \ne 0$ if and only if $a_2 \le a_1 \le b_2 \le \beta_1$ (spanned by $\sigma_{P(a_1), J}$, which satisfies $\sigma_{P(a_1), J} \circ \iota = \sigma_{\Omega(I), J}$). Thus $\iota^{\ast}$ fails to be surjective precisely when $a_1 < a_2 \le b_1 + 1 \le b_2 \le \beta_1$.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:gldim}}\label{subsec:pfgldim}
+
+\begin{proof}[Proof of Theorem~\ref{thm:gldim}]
+Let $2 \le l \le n$ and write $\delta(m) = 2 \lfloor m / l \rfloor$ if $l \mid m$ and $2 \lfloor m / l \rfloor + 1$ otherwise, so $g_{n, l} = \delta(n - 1)$. Define $p(I) = 0$ if $M(I)$ is projective and $p(I) = 1 + p(\Omega(I))$ otherwise (terminating since the right endpoint strictly increases under $\Omega$), so $\pd_{B_{n, l}}(M(I)) \le p(I)$. We prove simultaneously by strong induction on $n - b$ that for every $(a, b) \in \mathcal{I}_{n, l}$,
+\[
+p(a, b) \le \delta(n - 1 - a) \qquad \text{and} \qquad
+  \bigl(b + 1 < n \implies p(a, b) \le 2 \lfloor (n - 2 - b) / l \rfloor + 2\bigr).
+\]
+If $M(a, b)$ is projective, $p(a, b) = 0$ and both bounds are immediate. Otherwise $\Omega(a, b) = (b + 1, \beta)$ with $\beta = \min(a + l - 1, n - 1) > b$. The first bound for $\Omega(a, b)$ yields $p(a, b) = 1 + p(\Omega(a, b)) \le 1 + \delta(n - 2 - b) \le 2 \lfloor (n - 2 - b) / l \rfloor + 2$, proving the second bound. For the first bound, set $m = n - 1 - a \ge 1$. If $a + l - 1 \ge n - 1$, then $1 \le m \le l - 1$, $\beta = n - 1$, $M(\Omega(a, b))$ is projective, and $p(a, b) = 1 = \delta(m)$. If $a + l - 1 = n - 2$ (that is, $m = l$), then $\Omega(a, b) = (b + 1, n - 2)$ has $(b + 1) + l - 1 \ge a + l = n - 1$, so $\Omega(b + 1, n - 2) = (n - 1, n - 1)$ is projective and $p(a, b) = 2 = \delta(l)$. If $a + l - 1 < n - 2$, then $m > l$ and $\beta = a + l - 1$ satisfies $\beta + 1 < n$, so the second bound on $\Omega(a, b)$ gives $p(\Omega(a, b)) \le 2 \lfloor (m - l - 1) / l \rfloor + 2$. Writing $m = t l + u$ with $0 \le u < l$, if $u = 0$ then $t \ge 2$ and $\lfloor (m - l - 1) / l \rfloor = t - 2$, giving $p(a, b) \le 2t - 1 < 2t = \delta(m)$; if $u \ge 1$ then $t \ge 1$ and $\lfloor (m - l - 1) / l \rfloor = t - 1$, giving $p(a, b) \le 2t + 1 = \delta(m)$. Thus $\pd_{B_{n, l}}(M(I)) \le \delta(n - 1 - a) \le \delta(n - 1) = g_{n, l}$ for every $I \in \mathcal{I}_{n, l}$.
+
+Now let $N$ be an arbitrary (not necessarily finitely generated) left $B_{n, l}$-module and put $\overline{J} = J / J^l \triangleleft B_{n, l}$, so $\overline{J}^l = 0$. Every module $Q$ annihilated by $\overline{J}$ decomposes as $Q = \bigoplus_{a = 0}^{n - 1} e_a Q$, where each $e_a Q$ is a direct sum of copies of the simple module $S(a) = M(a, a)$. Since projective dimension at most $g_{n, l}$ is preserved under arbitrary coproducts and extensions, filtering $N$ by $0 = \overline{J}^l N \subseteq \overline{J}^{l - 1} N \subseteq \cdots \subseteq \overline{J}^0 N = N$ yields $\pd_{B_{n, l}}(N) \le g_{n, l}$ and hence $\gldim(B_{n, l}) \le g_{n, l}$.
+
+For the reverse inequality, whenever $a + l < n$ the assumption $l \ge 2$ gives $\Omega(a, a) = (a + 1, a + l - 1)$ and $\Omega(a + 1, a + l - 1) = (a + l, a + l)$, so $\Omega^2(S(a)) = S(a + l)$. Write $n - 1 = q_0 l + r_0$ with $0 \le r_0 < l$. If $r_0 = 0$, then $q_0 \ge 1$ (as $n - 1 \ge 1$), $\Omega^{2 q_0 - 1}(S(0)) = M(n - l, n - 2)$ with $\Omega(n - l, n - 2) = (n - 1, n - 1)$, and Lemma~\ref{lem:ext}(2) gives $\Ext^{2 q_0}_{B_{n, l}}(S(0), S(n - 1)) \cong \Ext^1_{B_{n, l}}(M(n - l, n - 2), S(n - 1)) \ne 0$ (since $n - l < n - 1$). If $r_0 \ge 1$, then $\Omega^{2 q_0}(S(0)) = S(q_0 l)$ has $\Omega(q_0 l, q_0 l) = (q_0 l + 1, n - 1)$, so Lemma~\ref{lem:ext}(2) yields $\Ext^{2 q_0 + 1}_{B_{n, l}}(S(0), S(q_0 l + 1)) \cong \Ext^1_{B_{n, l}}(S(q_0 l), S(q_0 l + 1)) \ne 0$. In either case $\Ext^{g_{n, l}}_{B_{n, l}}$ is not identically zero, so $\gldim(B_{n, l}) = g_{n, l}$.
+\end{proof}
+
+\section{Residue-height coordinates, noncrossing trees, and Miyashita tilting}\label{sec:trees}
+
+Fix a field $K$ and integers $2 \le l \le n$, and write $n = q l + r$ with $q = \lfloor n / l \rfloor \ge 1$ and $0 \le r < l$. By Lemma~\ref{lem:ks}, Theorem~\ref{thm:gldim}, and additivity of $\Ext^k_{B_{n, l}}$ on finite direct sums, isomorphism classes of basic generalised tilting $B_{n, l}$-modules are in canonical bijection with \emph{tilting sets}, namely subsets $S \subseteq \mathcal{I}_{n, l}$ with $|S| = n$ and $\Ext^k_{B_{n, l}}(M(I), M(J)) = 0$ for all $I, J \in S$ and all $k \ge 1$.
+
+\subsection{Projective-injective summands and residue-height bijection}\label{subsec:resheight}
+
+Define the \emph{projective-injective locus}
+\[
+\mathcal{PI}_{n, l} = \{(a, a + l - 1) : 0 \le a \le n - l\} \subseteq \mathcal{I}_{n, l},
+\]
+of cardinality $|\mathcal{PI}_{n, l}| = n - l + 1$, and set $\mathcal{I}_{n, l}^{\circ} = \mathcal{I}_{n, l} \setminus \mathcal{PI}_{n, l}$.
+
+\begin{lemma}[Extension orthogonality of $\mathcal{PI}_{n, l}$]\label{lem:pi}
+For every $P = (a, a + l - 1) \in \mathcal{PI}_{n, l}$, every $I \in \mathcal{I}_{n, l}$, and every $k \ge 1$, both $\Ext^k_{B_{n, l}}(M(P), M(I))$ and $\Ext^k_{B_{n, l}}(M(I), M(P))$ vanish.
+\end{lemma}
+
+\begin{proof}
+Since $M(P) = P(a)$ is projective, $\Ext^k_{B_{n, l}}(M(P), M(I)) = 0$. By dimension shifting (Lemma~\ref{lem:ext}(2)), the second claim reduces to $k = 1$: if $I = (a_1, b_1)$ is non-projective, then $\Ext^1_{B_{n, l}}(M(I), M(P)) \ne 0$ would force $a_1 < a$ and $a + l - 1 \le \min(a_1 + l - 1, n - 1) \le a_1 + l - 1$, a contradiction.
+\end{proof}
+
+Parametrize $\mathcal{I}_{n, l}^{\circ}$ by the \emph{arc box}
+\[
+\mathcal{A}_{q, r, l} = \{(x, y, h) \in \mathbb{Z}_{\ge 0}^3 : 0 \le x < y < l,\, 0 \le h \le H_{q, r}(x, y)\},
+\]
+and define $\Phi : \mathcal{A}_{q, r, l} \to \mathcal{I}_{n, l}^{\circ}$ according to the parity of $h$:
+\[
+\Phi(x, y, 2t) = (t l + x,\, t l + y - 1), \qquad
+\Phi(x, y, 2t + 1) = (t l + y,\, (t + 1) l + x - 1).
+\]
+
+\begin{lemma}[Residue-height bijection and syzygy shift]\label{lem:phi}
+\leavevmode
+\begin{enumerate}[label=(\arabic*)]
+\item The map $\Phi : \mathcal{A}_{q, r, l} \to \mathcal{I}_{n, l}^{\circ}$ is a bijection. Its inverse $\Psi(a, b)$ takes $u = a \bmod l$ and $v = (b + 1) \bmod l$ (which satisfy $u \ne v$ because $0 < b + 1 - a < l$) and returns $(u, v, 2 \lfloor a / l \rfloor)$ if $u < v$ and $(v, u, 2 \lfloor a / l \rfloor + 1)$ if $v < u$.
+\item Let $e = (x, y, h) \in \mathcal{A}_{q, r, l}$ and write $\Phi(e) = (a, b)$. Then $h < H_{q, r}(x, y)$ if and only if $a \le n - l$; in this case $M(\Phi(e))$ is non-projective and $\Omega(\Phi(x, y, h)) = \Phi(x, y, h + 1)$. If $h = H_{q, r}(x, y)$, then $a > n - l$ and $\pd_{B_{n, l}}(M(\Phi(e))) \le 1$: either $b = n - 1$ (when $x = r$ or $y = r$) and $M(\Phi(e))$ is projective, or $b < n - 1$ and $\Omega(\Phi(e)) = (b + 1, n - 1)$ is projective.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) For $e = (x, y, 2t)$ with $2t \le H_{q, r}(x, y)$, one has $t = q$ only if $y \le r$, so $t l + y - 1 \le q l + r - 1 = n - 1$, and $0 \le y - 1 - x \le l - 2$, giving $\Phi(e) \in \mathcal{I}_{n, l}^{\circ}$. For $e = (x, y, 2t + 1)$ with $2t + 1 \le H_{q, r}(x, y)$, either $t \le q - 2$ (so $(t + 1) l + x - 1 < q l \le n$) or $t = q - 1$ and $x \le r$ (so $q l + x - 1 \le n - 1$); also $0 \le l + x - y - 1 \le l - 2$, so $\Phi(e) \in \mathcal{I}_{n, l}^{\circ}$. Comparing quotients and remainders modulo $l$ immediately yields $\Psi(\Phi(e)) = e$ and $\Phi(\Psi(I)) = I$.
+
+(2) For $e = (x, y, 2t)$ with $(a, b) = (t l + x, t l + y - 1)$, the inequality $a \le n - l$ reads $(t + 1) l + x \le q l + r$, which holds if and only if either $t \le q - 2$, or $t = q - 1$ and $x \le r$, that is, $2t + 1 \le H_{q, r}(x, y)$. In this case $\min(a + l - 1, n - 1) = (t + 1) l + x - 1 > t l + y - 1 = b$ and $\Omega(a, b) = (t l + y, (t + 1) l + x - 1) = \Phi(x, y, 2t + 1)$. Likewise, for $e = (x, y, 2t + 1)$ with $(a, b) = (t l + y, (t + 1) l + x - 1)$, the condition $a \le n - l$ reads $(t + 1) l + y \le q l + r$, which is equivalent to $2t + 2 \le H_{q, r}(x, y)$, and then $\min(a + l - 1, n - 1) = (t + 1) l + y - 1 > b$ and $\Omega(a, b) = ((t + 1) l + x, (t + 1) l + y - 1) = \Phi(x, y, 2t + 2)$. Finally, when $h = H_{q, r}(x, y)$, we have $a > n - l$, so $\min(a + l - 1, n - 1) = n - 1$: if $b = n - 1$ (precisely when $y = r$ in case $h = 2q$, or $x = r$ in case $h = 2q - 1$), $M(a, b)$ is projective; if $b < n - 1$, then $\Omega(a, b) = (b + 1, n - 1)$ satisfies $\min(b + l, n - 1) = n - 1$ (as $b \ge a > n - l$), so $M(\Omega(a, b))$ is projective.
+\end{proof}
+
+\subsection{Parity-free extension formula and noncrossing spanning trees}\label{subsec:parity}
+
+\begin{lemma}[Unconditional parity-free $\Ext^k$ formula]\label{lem:extparity}
+For any $e_1 = (x_1, y_1, h_1)$ and $e_2 = (x_2, y_2, h_2)$ in $\mathcal{A}_{q, r, l}$ and every integer $k \ge 1$, we have $\Ext^k_{B_{n, l}}(M(\Phi(e_1)), M(\Phi(e_2))) \ne 0$ if and only if either
+\begin{enumerate}[label=(\arabic*)]
+\item $h_2 + 1 = h_1 + k$ and $x_1 < x_2 \le y_1 < y_2$, or
+\item $h_2 = h_1 + k$ and $x_2 \le x_1 < y_2 \le y_1$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Consider first $k = 1$. Write $\Phi(e_1) = (a_1, b_1)$, $\beta_1 = \min(a_1 + l - 1, n - 1)$, and $\Phi(e_2) = (a_2, b_2)$. By Lemma~\ref{lem:ext}, $\Ext^1_{B_{n, l}}(M(\Phi(e_1)), M(\Phi(e_2))) \ne 0$ if and only if $a_1 < a_2 \le b_1 + 1 \le b_2 \le \beta_1$, which simplifies to $a_1 < a_2 \le b_1 + 1 \le b_2 \le a_1 + l - 1$ since $b_2 \le n - 1$.
+\begin{itemize}
+\item If $h_1 = 2t$, the chain is $t l + x_1 < a_2 \le t l + y_1 \le b_2 \le (t + 1) l + x_1 - 1$, forcing $\lfloor a_2 / l \rfloor = t$ and $h_2 \in \{2t, 2t + 1\}$. For $h_2 = 2t$, $(a_2, b_2) = (t l + x_2, t l + y_2 - 1)$ and the chain reduces to $x_1 < x_2 \le y_1 < y_2$, which is~(1); for $h_2 = 2t + 1$, $(a_2, b_2) = (t l + y_2, (t + 1) l + x_2 - 1)$ and the chain reduces to $x_2 \le x_1 < y_2 \le y_1$, which is~(2).
+\item If $h_1 = 2t + 1$, the chain is $t l + y_1 < a_2 \le (t + 1) l + x_1 \le b_2 \le (t + 1) l + y_1 - 1$, forcing $h_2 \in \{2t + 1, 2t + 2\}$. For $h_2 = 2t + 1$, it reduces to $x_1 < x_2 \le y_1 < y_2$, which is~(1); for $h_2 = 2t + 2$, it reduces to $x_2 \le x_1 < y_2 \le y_1$, which is~(2).
+\end{itemize}
+Proceed by induction from $k \ge 1$ to $k + 1 \ge 2$. If $h_1 < H_{q, r}(x_1, y_1)$, put $e_1' = (x_1, y_1, h_1 + 1) \in \mathcal{A}_{q, r, l}$; Lemmas~\ref{lem:phi}(2) and~\ref{lem:ext}(2) give $\Ext^{k + 1}_{B_{n, l}}(M(\Phi(e_1)), M(\Phi(e_2))) \cong \Ext^k_{B_{n, l}}(M(\Phi(e_1')), M(\Phi(e_2)))$, and the induction hypothesis at $k$ matches (1)--(2) at $k + 1$. If instead $h_1 = H_{q, r}(x_1, y_1)$, Lemma~\ref{lem:phi}(2) gives $\pd_{B_{n, l}}(M(\Phi(e_1))) \le 1$, so $\Ext^{k + 1}_{B_{n, l}}(M(\Phi(e_1)), M(\Phi(e_2))) = 0$ since $k + 1 \ge 2$. Meanwhile neither~(1) nor~(2) can hold at $k + 1$: in~(1), $h_2 = h_1 + k \ge h_1 + 1$ with $x_1 < x_2$ and $y_1 < y_2$ contradicts $h_2 \le H_{q, r}(x_2, y_2) \le H_{q, r}(x_1, y_1) = h_1$; in~(2), $h_2 = h_1 + k + 1 \ge h_1 + 2$ with $x_2 \le x_1 < y_2 \le y_1$ contradicts $h_2 \le H_{q, r}(x_2, y_2) \le H_{q, r}(x_1, y_1) + 1 = h_1 + 1$ (since $H_{q, r}(x_2, y_2) = 2q$ and $H_{q, r}(x_1, y_1) = 2q - 2$ would imply $y_2 \le r < x_1$, contradicting $x_1 < y_2$).
+\end{proof}
+
+\begin{corollary}[Self-orthogonality and pairwise arc compatibility]\label{cor:compat}
+\leavevmode
+\begin{enumerate}[label=(\arabic*)]
+\item Every interval module $M(I)$ ($I \in \mathcal{I}_{n, l}$) satisfies $\Ext^k_{B_{n, l}}(M(I), M(I)) = 0$ for all $k \ge 1$.
+\item Two distinct triples $e_1, e_2 \in \mathcal{A}_{q, r, l}$ satisfy mutual vanishing $\Ext^k_{B_{n, l}}(M(\Phi(e_1)), M(\Phi(e_2))) = \Ext^k_{B_{n, l}}(M(\Phi(e_2)), M(\Phi(e_1))) = 0$ for all $k \ge 1$ if and only if $e_1$ and $e_2$ satisfy distinctness, noncrossing, coterminal monotonicity, and serial descent.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Part~(1) follows from Lemma~\ref{lem:pi} for $I \in \mathcal{PI}_{n, l}$ and by setting $e_1 = e_2$ in Lemma~\ref{lem:extparity} for $I \in \mathcal{I}_{n, l}^{\circ}$. For~(2), quantifying over all $k \ge 1$ in Lemma~\ref{lem:extparity} replaces $h_2 + 1 = h_1 + k$ by $h_1 \le h_2$ and $h_2 = h_1 + k$ by $h_1 < h_2$. Thus mutual $\Ext^{\ge 1}$-vanishing holds if and only if neither $x_1 < x_2 \le y_1 < y_2$ with $h_1 \le h_2$ nor $x_2 \le x_1 < y_2 \le y_1$ with $h_1 < h_2$ occurs (nor the same with $e_1, e_2$ swapped). Checking each relative position of $(x_1, y_1)$ and $(x_2, y_2)$ gives the equivalence: equal underlying pairs have $h_1 \ne h_2$ and violate the second condition; crossing pairs $x_1 < x_2 < y_1 < y_2$ violate the first condition when $h_1 \le h_2$ and the second when $h_2 < h_1$; serial pairs $x_1 < x_2 = y_1 < y_2$ exclude $h_1 \le h_2$, leaving $h_2 < h_1$; coterminal pairs ($x_1 = x_2, y_1 < y_2$ or $y_1 = y_2, x_1 < x_2$) exclude $h_2 < h_1$, leaving $h_1 \le h_2$; and strictly nested or strictly separated pairs satisfy both conditions unconditionally.
+\end{proof}
+
+\begin{lemma}[Acyclicity and spanning-tree criterion]\label{lem:acyclic}
+Let $V \subseteq \mathbb{Z}_{\ge 0}$ be a finite nonempty set and let $T \subseteq \mathbb{Z}_{\ge 0}^3$ be a finite set of pairwise compatible triples $(x, y, h)$ with $x < y$ and $x, y \in V$.
+\begin{enumerate}[label=(\arabic*)]
+\item Every edge $e = (x, y, h) \in T$ is a bridge of the undirected graph $(V, T)$.
+\item One has $|T| \le |V| - 1$, with equality if and only if $(V, T)$ is connected (and hence a spanning tree on $V$).
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) If some edge of $(V, T)$ were not a bridge, $(V, T)$ would admit a simple cycle $(v_0, v_1, \dots, v_m = v_0)$ of length $m \ge 3$ with distinct vertices $v_0, \dots, v_{m - 1}$ and distinct edges $e_0, \dots, e_{m - 1} \in T$, where $e_s$ connects $v_s$ and $v_{s + 1}$ (distinctness of underlying pairs excludes $m = 2$). Relabelling so that $v_0 = \min_s v_s$ and reversing orientation if needed, assume $v_0 < v_1 < v_{m - 1}$, and write $e_0 = (v_0, v_1, h_{\mathrm{short}})$ and $e_{m - 1} = (v_0, v_{m - 1}, h_{\mathrm{long}})$. Coterminal monotonicity at $v_0$ gives $h_{\mathrm{short}} \le h_{\mathrm{long}}$.
+
+We prove by induction on $s \in \{1, \dots, m - 1\}$ that $v_0 < v_1 < \cdots < v_s$ and $e_{j - 1} = (v_{j - 1}, v_j, h_{j - 1})$ for all $1 \le j \le s$. The case $s = 1$ holds by choice of orientation. Given the claim at $s < m - 1$, note that $v_{m - 1} > v_s$: for $s = 1$ this is $v_1 < v_{m - 1}$, while if $s \ge 2$ and $v_s > v_{m - 1}$, then $v_0 < v_{s - 1} < v_{m - 1} < v_s$ (as $v_{s - 1} < v_s$ and if $v_{s - 1} > v_{m - 1}$ we would contradict the step $s - 1$, whereas $v_{s - 1} = v_{m - 1}$ violates distinctness), so $e_{s - 1}$ crosses $e_{m - 1}$. Let $t \in \{s, \dots, m - 2\}$ be the least index with $v_{t + 1} > v_s$, so $v_t \le v_s < v_{t + 1}$. If $t > s$, vertex distinctness and minimality of $v_0$ give $v_0 < v_t < v_s$; taking the least $i \in \{1, \dots, s\}$ with $v_t < v_i$ yields $v_{i - 1} < v_t < v_i < v_{t + 1}$, so $e_t$ crosses $e_{i - 1}$, impossible. Hence $t = s$, so $v_s < v_{s + 1}$ and $e_s = (v_s, v_{s + 1}, h_s)$, completing the induction.
+
+At $s = m - 1$ we have $v_0 < v_1 < \cdots < v_{m - 1}$ with $m \ge 3$. Serial descent along $e_0, e_1, \dots, e_{m - 2}$ yields $h_{\mathrm{short}} = h_0 > h_1 > \cdots > h_{m - 2}$, while coterminal monotonicity at $v_{m - 1}$ between $e_{m - 1}$ and $e_{m - 2}$ (since $v_0 < v_{m - 2}$) yields $h_{\mathrm{long}} \le h_{m - 2} < h_{\mathrm{short}}$, contradicting $h_{\mathrm{short}} \le h_{\mathrm{long}}$.
+
+(2) Letting $c(T) \ge 1$ denote the number of connected components of $(V, T)$, inserting a bridge lowers $c$ by $1$, so induction on $|T|$ using~(1) yields $|T| + c(T) = |V|$. Hence $|T| \le |V| - 1$, with equality if and only if $c(T) = 1$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:trees}]
+For any tilting set $S \subseteq \mathcal{I}_{n, l}$ ($|S| = n$), set $S_0 = S \cap \mathcal{PI}_{n, l}$ and $T = \Psi(S \cap \mathcal{I}_{n, l}^{\circ}) \subseteq \mathcal{A}_{q, r, l}$. By Corollary~\ref{cor:compat}(2), the elements of $T$ are pairwise compatible, so Lemma~\ref{lem:acyclic}(2) with $V = \{0, 1, \dots, l - 1\}$ yields $|T| \le l - 1$. Since $|S_0| \le |\mathcal{PI}_{n, l}| = n - l + 1$ and $|S_0| + |T| = n$, we must have $S_0 = \mathcal{PI}_{n, l}$ and $|T| = l - 1$, so $T \in \mathcal{T}_{n, l}$. Conversely, for any $T \in \mathcal{T}_{n, l}$, the set $S(T) = \mathcal{PI}_{n, l} \cup \Phi(T)$ has cardinality $(n - l + 1) + (l - 1) = n$ and is $\Ext^{\ge 1}$-orthogonal by Lemma~\ref{lem:pi} and Corollary~\ref{cor:compat}, hence is a tilting set. The maps $S \mapsto \Psi(S \cap \mathcal{I}_{n, l}^{\circ})$ and $T \mapsto \mathcal{PI}_{n, l} \cup \Phi(T)$ are mutually inverse bijections. Because $\mathcal{T}_{n, l}$ is finite and independent of $K$, the count $b_{n, l}(K) = |\mathcal{T}_{n, l}|$ is finite and completely field-independent.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:miyashita}}\label{subsec:pfmiyashita}
+
+For a fixed self-orthogonal left $B_{n, l}$-module $M$, let $\mathcal{C}_M$ denote the class of finitely generated $B_{n, l}$-modules $X$ that admit a finite exact coresolution $0 \to X \to T_0 \to \cdots \to T_m \to 0$ with every $T_j \in \addcat(M)$ and satisfy $\Ext^k_{B_{n, l}}(X, M) = 0$ for all $k \ge 1$. Clearly $\addcat(M) \subseteq \mathcal{C}_M$, and $\mathcal{C}_M$ is closed under finite direct sums.
+
+\begin{lemma}[Two-out-of-three closure of $\mathcal{C}_M$]\label{lem:cores}
+Let $0 \to X \xrightarrow{f} Y \xrightarrow{g} Z \to 0$ be a short exact sequence of finitely generated left $B_{n, l}$-modules.
+\begin{enumerate}[label=(\arabic*)]
+\item If $X, Z \in \mathcal{C}_M$, then $Y \in \mathcal{C}_M$.
+\item If $Y, Z \in \mathcal{C}_M$, then $X \in \mathcal{C}_M$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For $W \in \mathcal{C}_M$, denote by $\ell(W) \ge 0$ the minimum length of an $\addcat(M)$-coresolution of $W$.
+
+(1) The long exact sequence gives $\Ext^k_{B_{n, l}}(Y, M) = 0$ for all $k \ge 1$. We induct on $\ell(X) + \ell(Z)$. If $\ell(X) = 0$, then $X \in \addcat(M)$, so $\Ext^1_{B_{n, l}}(Z, X) = 0$ and $Y \cong X \oplus Z \in \mathcal{C}_M$. If $\ell(X) = m + 1 \ge 1$, pick a short exact sequence $0 \to X \xrightarrow{\alpha} T_0 \to X' \to 0$ with $T_0 \in \addcat(M)$ and $X' \in \mathcal{C}_M$ of length $m$ (dimension shifting yields $\Ext^k_{B_{n, l}}(X', M) = 0$ for all $k \ge 1$). The pushout $W = (T_0 \oplus Y) / \{(\alpha(x), -f(x)) : x \in X\}$ sits in short exact sequences $0 \to T_0 \to W \to Z \to 0$ and $0 \to Y \to W \to X' \to 0$. The first splits since $\Ext^1_{B_{n, l}}(Z, T_0) = 0$, giving $W \cong T_0 \oplus Z$. Choose $0 \to Z \to U_0 \to Z' \to 0$ with $U_0 \in \addcat(M)$ and $Z' \in \mathcal{C}_M$ of length $\max(\ell(Z) - 1, 0)$ (taking $U_0 = Z$ and $Z' = 0$ if $\ell(Z) = 0$), so $0 \to W \to T_0 \oplus U_0 \to Z' \to 0$ is exact with $T_0 \oplus U_0 \in \addcat(M)$. The composite embedding $Y \hookrightarrow W \hookrightarrow T_0 \oplus U_0$ has cokernel $Q$ fitting into a short exact sequence $0 \to X' \to Q \to Z' \to 0$. Since $\ell(X') + \ell(Z') < \ell(X) + \ell(Z)$, induction gives $Q \in \mathcal{C}_M$ and hence $Y \in \mathcal{C}_M$.
+
+(2) The long exact sequence yields $\Ext^k_{B_{n, l}}(X, M) = 0$ for all $k \ge 1$ from $\Ext^k_{B_{n, l}}(Y, M) = 0$ and $\Ext^{k + 1}_{B_{n, l}}(Z, M) = 0$. Pick $0 \to Y \xrightarrow{\beta} T_0 \to Y' \to 0$ with $T_0 \in \addcat(M)$ and $Y' \in \mathcal{C}_M$ (setting $T_0 = Y$ and $Y' = 0$ if $\ell(Y) = 0$). Then $\beta \circ f : X \hookrightarrow T_0$ is injective and its cokernel $C$ lies in a short exact sequence $0 \to Z \to C \to Y' \to 0$. By~(1), $C \in \mathcal{C}_M$, so $X \in \mathcal{C}_M$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:miyashita}]
+Both sides require $M$ to be basic and finitely generated, so by Lemma~\ref{lem:ks}(3) we may take $M = \bigoplus_{I \in S} M(I)$ for a unique subset $S \subseteq \mathcal{I}_{n, l}$.
+
+\emph{Forward implication.} Suppose $M$ is a basic generalised tilting module. By Theorem~\ref{thm:gldim}, $\pd_{B_{n, l}}(M) \le g_{n, l} < \infty$ and $\Ext^i_{B_{n, l}}(M, M) = 0$ for all $i \ge 1$. By the proof of Theorem~\ref{thm:trees}, $S = \mathcal{PI}_{n, l} \cup \Phi(T)$ for a tree $T \in \mathcal{T}_{n, l}$, so every projective-injective $P(a)$ ($0 \le a \le n - l$) lies in $\addcat(M) \subseteq \mathcal{C}_M$. Define the bijection $\tau : \{0, 1, \dots, l - 1\} \to \{n - l + 1, \dots, n\}$ by
+\[
+\tau(z) = \begin{cases}
+  q l + z, & \text{if } 0 \le z \le r, \\
+  (q - 1) l + z, & \text{if } r < z < l.
+\end{cases}
+\]
+Then $\tau(r) = q l + r = n$, the non-injective indecomposable projectives are precisely $P(\tau(z)) = M(\tau(z), n - 1)$ for $z \in \{0, \dots, l - 1\} \setminus \{r\}$, and for every $0 \le x < y < l$ a three-case parity check shows
+\[
+\Phi\bigl(x, y, H_{q, r}(x, y)\bigr) = \bigl(\min(\tau(x), \tau(y)),\, \max(\tau(x), \tau(y)) - 1\bigr).
+\]
+For each edge $(x, y, h) \in T$ and every $h' \in \{h, h + 1, \dots, H_{q, r}(x, y) - 1\}$, Lemma~\ref{lem:phi}(2) shows that $\Phi(x, y, h') = (a', b')$ has $a' \le n - l$, so $P(a') \in \mathcal{PI}_{n, l}$ lies in $\mathcal{C}_M$ and $\Omega(a', b') = \Phi(x, y, h' + 1)$. Repeated application of Lemma~\ref{lem:cores}(2) to $0 \to M(\Phi(x, y, h' + 1)) \to P(a') \to M(\Phi(x, y, h')) \to 0$ yields $E(x, y) = M(\min(\tau(x), \tau(y)), \max(\tau(x), \tau(y)) - 1) \in \mathcal{C}_M$.
+
+Put $M(n, n - 1) = 0 \in \mathcal{C}_M$. Whenever $u, v \in \{0, \dots, l - 1\}$ are adjacent in $T$ and $M(\tau(v), n - 1) \in \mathcal{C}_M$, we deduce $M(\tau(u), n - 1) \in \mathcal{C}_M$: if $\tau(u) < \tau(v)$, apply Lemma~\ref{lem:cores}(1) to $0 \to M(\tau(v), n - 1) \to M(\tau(u), n - 1) \to M(\tau(u), \tau(v) - 1) \to 0$ (which collapses to $M(\tau(u), n - 1) = E(\min(u, r), \max(u, r))$ when $v = r$); if $\tau(v) < \tau(u)$, apply Lemma~\ref{lem:cores}(2) to $0 \to M(\tau(u), n - 1) \to M(\tau(v), n - 1) \to M(\tau(v), \tau(u) - 1) \to 0$. Since $T$ is connected (Lemma~\ref{lem:acyclic}(2)), induction on graph distance from $r$ yields $P(\tau(z)) \in \mathcal{C}_M$ for all $z \ne r$, hence $B_{n, l} \cong \bigoplus_{a = 0}^{n - 1} P(a) \in \mathcal{C}_M$, so $M$ is a Miyashita tilting module.
+
+\emph{Reverse implication.} Assume $M = \bigoplus_{I \in S} M(I)$ is a Miyashita tilting module. It suffices to prove $|S| = n$. Set $T = \Psi(S \cap \mathcal{I}_{n, l}^{\circ}) \subseteq \mathcal{A}_{q, r, l}$; by Corollary~\ref{cor:compat}(2) and Lemma~\ref{lem:acyclic}(2), $|T| \le l - 1$. First, for every $P = (a, a + l - 1) \in \mathcal{PI}_{n, l}$, the initial embedding $P(a) \hookrightarrow B_{n, l} \hookrightarrow T_0 \in \addcat(M)$ carries the nonzero socle vector $v_{a + l - 1} = u_{a, a + l - 1} v_a$ nontrivially into some summand $M(a_I, b_I)$ ($I \in S$), forcing $a_I \le a$, $a + l - 1 \le b_I$, and $b_I - a_I \le l - 1$, hence $I = P \in S$. Thus $\mathcal{PI}_{n, l} \subseteq S$.
+
+Next, let $\chi : \{0, \dots, l - 1\} \to \{0, 1\}$ be the indicator function of the connected component of $r = n \bmod l$ in $(\{0, \dots, l - 1\}, T)$, so $\chi(r) = 1$, and define on finite-dimensional left $B_{n, l}$-modules the additive functional
+\[
+\lambda(X) = \sum_{a = 0}^{n - 1} \bigl(\chi(a \bmod l) - \chi((a + 1) \bmod l)\bigr) \dim_K(e_a X).
+\]
+On any interval module $M(a, b)$, telescoping yields $\lambda(M(a, b)) = \chi(a \bmod l) - \chi((b + 1) \bmod l)$. This vanishes on every $I \in \mathcal{PI}_{n, l}$ (where $(a + l) \bmod l = a \bmod l$) and on every $I = \Phi(x, y, h)$ with $(x, y, h) \in T$ (where $\{a \bmod l, (b + 1) \bmod l\} = \{x, y\}$ and $\chi(x) = \chi(y)$). Hence $\lambda(M) = 0$, so $\lambda(T_j) = 0$ for all $T_j \in \addcat(M)$, and alternating summation along $0 \to B_{n, l} \to T_0 \to \cdots \to T_m \to 0$ gives
+\[
+0 = \lambda(B_{n, l}) = \sum_{a = n - l + 1}^{n - 1} \bigl(\chi(a \bmod l) - \chi(n \bmod l)\bigr)
+  = \sum_{z \in \{0, \dots, l - 1\} \setminus \{r\}} (\chi(z) - 1).
+\]
+Since $\chi(z) - 1 \in \{-1, 0\}$ for every $z$, we obtain $\chi(z) = 1$ for all $0 \le z < l$. Thus $T$ is connected, Lemma~\ref{lem:acyclic}(2) yields $|T| = l - 1$, and $|S| = (n - l + 1) + (l - 1) = n$.
+\end{proof}
+
+\section{Bridge decomposition and bivariate generating function}\label{sec:gf}
+
+\subsection{Left and right bridge recurrences}\label{subsec:bridge}
+
+Fix integers $q, r \ge 0$. For $0 \le L \le R$ and boundary height bounds $a, b \ge 0$, let $\mathcal{T}_{q, r}(L, R; a, b)$ denote the finite set of pairwise compatible sets $T$ of $R - L$ triples $(x, y, h)$ satisfying $L \le x < y \le R$, $0 \le h \le H_{q, r}(x, y)$, $h \le a$ whenever $x = L$, and $h \ge b$ whenever $y = R$. Write $D_{q, r}(L, R; a, b) = |\mathcal{T}_{q, r}(L, R; a, b)|$. For $L = R$ one has $D_{q, r}(L, L; a, b) = 1$, while for $2 \le l \le n$ with $n = q l + r$ ($q \ge 1$, $0 \le r < l$) Theorem~\ref{thm:trees} gives
+\[
+\mathcal{T}_{n, l} = \mathcal{T}_{q, r}(0, l - 1; 2q, 0), \qquad b_{n, l} = D_{q, r}(0, l - 1; 2q, 0).
+\]
+
+\begin{lemma}[Noncrossing chord partition]\label{lem:chord}
+Let $L < R$, let $T \in \mathcal{T}_{q, r}(L, R; a, b)$, and let $e_0 = (u, w, h_0) \in T$ be a maximal chord on $[L, R]$, meaning no $(x, y, h) \in T$ satisfies $x \le u$ and $w \le y$ with $(x, y) \ne (u, w)$. Then there is a unique integer $K \in [u, w - 1]$ such that every edge $(x, y, h) \in T \setminus \{e_0\}$ satisfies one of: (i)~$y \le u$, (ii)~$u \le x < y \le K$, (iii)~$K + 1 \le x < y \le w$, or (iv)~$w \le x$.
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{lem:acyclic}, $T$ is a spanning tree on $[L, R]$ and deleting $e_0$ splits $[L, R]$ into two connected components $C_u \ni u$ and $C_w \ni w$. Put $K = \max(C_u \cap [u, w]) \in [u, w - 1]$. If some $z \in (u, K)$ lay in $C_w$, then because no edge of $T \setminus \{e_0\}$ crosses or strictly encloses $(u, w)$, the path from $z$ to $w$ in $T \setminus \{e_0\}$ would remain in $(u, w]$ while the path from $u$ to $K$ would contain an edge jumping across $z$, forcing a crossing. Hence $C_u \cap [u, w] = [u, K]$ and $C_w \cap [u, w] = [K + 1, w]$. Noncrossing and maximality place every edge of $T \setminus \{e_0\}$ into one of (i)--(iv); conversely, any such partition forces the four subforests on $[L, u]$, $[u, K]$, $[K + 1, w]$, $[w, R]$ to be spanning trees by edge count (Lemma~\ref{lem:acyclic}(2)), so $C_u \cap [u, w] = [u, K]$ uniquely determines $K$.
+\end{proof}
+
+\begin{lemma}[Left-bridge and right-bridge recurrences]\label{lem:bridge}
+Let $0 \le L < R$ and $a, b \ge 0$.
+\begin{enumerate}[label=(\arabic*)]
+\item Decomposing $T \in \mathcal{T}_{q, r}(L, R; a, b)$ at its longest arc $(L, M, h_0)$ incident to $L$ yields
+\[
+D_{q, r}(L, R; a, b) = \sum_{M = L + 1}^{R} \sum_{h_0 = b_M}^{c_M}
+  \left(\sum_{K = L}^{M - 1} D_{q, r}(L, K; h_0, 0)\, D_{q, r}(K + 1, M; 2q, h_0)\right)
+  \widetilde{D}_{q, r}(M, R; h_0, b),
+\]
+where $b_M = b$ if $M = R$ and $0$ otherwise, $c_M = \min(a, H_{q, r}(L, M))$, and $\widetilde{D}_{q, r}(M, R; h_0, b)$ equals $D_{q, r}(M, R; h_0 - 1, b)$ for $h_0 \ge 1$, while for $h_0 = 0$ it equals $1$ if $M = R$ and $0$ if $M < R$.
+\item Decomposing $T \in \mathcal{T}_{q, r}(L, R; a, b)$ at its longest arc $(M, R, h_0)$ incident to $R$ yields
+\[
+D_{q, r}(L, R; a, b) = \sum_{M = L}^{R - 1} \sum_{h_0 = b}^{c'_M}
+  \widehat{D}_{q, r}(L, M; a, h_0)
+  \left(\sum_{K = M}^{R - 1} D_{q, r}(M, K; h_0, 0)\, D_{q, r}(K + 1, R; 2q, h_0)\right),
+\]
+where $c'_M = \min(a, H_{q, r}(M, R))$ if $M = L$ and $H_{q, r}(M, R)$ if $M > L$, and $\widehat{D}_{q, r}(L, M; a, h_0)$ equals $D_{q, r}(L, M; a, h_0 + 1)$ for $h_0 < 2q$, while for $h_0 = 2q$ it equals $1$ if $M = L$ and $0$ if $M > L$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Since $T$ is connected, $L$ has at least one incident arc; choose $e_0 = (L, M, h_0) \in T$ maximizing $M \in [L + 1, R]$. Then $b_M \le h_0 \le c_M$, $e_0$ is maximal on $[L, R]$, and Lemma~\ref{lem:chord} yields a unique $K \in [L, M - 1]$ splitting $T \setminus \{e_0\}$ into spanning trees $T_1$ on $[L, K]$, $T_2$ on $[K + 1, M]$, and $T_3$ on $[M, R]$. Compatibility with $e_0$ requires $h \le h_0$ for arcs of $T_1$ starting at $L$, $h \ge h_0$ for arcs of $T_2$ ending at $M$, and $h < h_0$ for arcs of $T_3$ starting at $M$ (forcing $M = R$ when $h_0 = 0$). Conversely, for any triple $(T_1, T_2, T_3)$ meeting these bounds, all cross-pair compatibilities hold automatically (in particular, if $e_2 \in T_2$ ends at $M$ and $e_3 \in T_3$ starts at $M$, then $h(e_3) \le h_0 - 1 < h_0 \le h(e_2)$, giving serial descent), so $(T_1, T_2, T_3) \mapsto \{e_0\} \cup T_1 \cup T_2 \cup T_3$ is a bijection. Part~(2) is symmetric, taking $e_0 = (M, R, h_0)$ minimizing $M \in [L, R - 1]$ and noting that $h > h_0$ on arcs ending at $M$ precludes $M > L$ when $h_0 = 2q$.
+\end{proof}
+
+Notice also the shift invariance $D_{q, r + d}(L + d, R + d; a, b) = D_{q, r}(L, R; a, b)$ for all $d \ge 0$ and $0 \le L \le R$, since $H_{q, r + d}(x + d, y + d) = H_{q, r}(x, y)$.
+
+\subsection{Raney identities and homogeneous blocks}\label{subsec:raney}
+
+The basic properties of $R_p(m, k)$ defined in \eqref{eq:raney} follow directly from Pascal's rule and binomial absorption (compare \cite{Gou56,Ran60} and \cite[Section~7.5]{GKP94}).
+
+\begin{lemma}[Raney recurrence and Rothe--Hagen convolution]\label{lem:raney}
+For all integers $p, m, k, u, v \ge 0$:
+\begin{enumerate}[label=(\arabic*)]
+\item $R_p(m, k + 1) = \binom{p(k + 1) + m}{k + 1} - p \binom{p(k + 1) + m - 1}{k}$ (taking the second term to be $0$ when $p = m = 0$), and $(p k + m) R_p(m, k) = m \binom{p k + m}{k}$;
+\item $R_p(m + 1, k + 1) = R_p(m, k + 1) + R_p(m + p, k)$, and in particular $R_p(p, k) = R_p(1, k + 1)$;
+\item $\sum_{j = 0}^{k} R_p(u, j) R_p(v, k - j) = R_p(u + v, k)$;
+\item $[Z^k] F_p(Z)^m = R_p(m, k)$, and $F_p(Z) = 1 + Z F_p(Z)^p$ in $\mathbb{Z}[[Z]]$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) For $N = p(k + 1) + m \ge 1$, multiplying $\binom{N}{k + 1} - p \binom{N - 1}{k}$ by $N$ and using $N \binom{N - 1}{k} = (k + 1) \binom{N}{k + 1}$ gives $(N - p(k + 1)) \binom{N}{k + 1} = m \binom{N}{k + 1}$, proving both claims. For~(2), check $k = 0$ and $p = 0$ directly, and otherwise put $N = p(k + 2) + m$ and apply~(1) together with Pascal's identity on $\binom{N + 1}{k + 2}$ and $\binom{N}{k + 1}$; setting $m = 0$ gives $R_p(p, k) = R_p(1, k + 1)$. For~(3), induct on $k$ (trivial at $k = 0$) and for fixed $k + 1$ induct on $u$ (trivial at $u = 0$): splitting off $j = 0$ and rewriting $R_p(u' + 1, j + 1) = R_p(u', j + 1) + R_p(u' + p, j)$ by~(2) reduces to $R_p(u' + v, k + 1) + R_p(u' + v + p, k) = R_p(u' + 1 + v, k + 1)$. For~(4), $[Z^k] F_p(Z)^m = R_p(m, k)$ follows by induction on $m$ from~(3), and then $[Z^{k + 1}](Z F_p(Z)^p) = R_p(p, k) = R_p(1, k + 1) = [Z^{k + 1}] F_p(Z)$ with constant term $1$.
+\end{proof}
+
+\begin{lemma}[Homogeneous block evaluation]\label{lem:homog}
+Suppose $H_{q, r}(x, y) = C \le 2q$ for all $L \le x < y \le R$. Then $D_{q, r}(L, R; a, b) = R_{C + 2}(a - b + 1, R - L)$ whenever $0 \le b \le a \le C$, and $D_{q, r}(L, R; a, b) = 0$ whenever $L < R$ and $a < b$. In particular:
+\begin{itemize}
+\item if $0 \le L \le R \le r$ and $0 \le b \le a \le 2q$, then $D_{q, r}(L, R; a, b) = R_{2q + 2}(a - b + 1, R - L)$;
+\item if $q \ge 1$, $r < L \le R$, and $0 \le b \le a \le 2q - 2$, then $D_{q, r}(L, R; a, b) = R_{2q}(a - b + 1, R - L)$, while $D_{q, r}(L, R; 2q, b)$ equals $R_{2q}(2q - 1 - b, R - L)$ for $b \le 2q - 2$ and $0$ for $L < R$ and $b > 2q - 2$.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+Put $p = C + 2$ and induct strongly on $N = R - L$, the case $N = 0$ being $1 = 1$. Let $N \ge 1$. If $a < b$, then in Lemma~\ref{lem:bridge}(1) the term $M = R$ has empty height range and every term $M < R$ has a factor $D_{q, r}(M, R; h_0 - 1, b)$ with $h_0 - 1 < a < b$, which vanishes by induction. Now assume $0 \le b \le a \le C$. Since $D_{q, r}(K + 1, M; 2q, h_0) = D_{q, r}(K + 1, M; C, h_0)$, the induction hypothesis and Lemma~\ref{lem:raney}(2)--(3) give, for every $M \in [L + 1, R]$ and $0 \le h_0 \le C$,
+\begin{align*}
+\sum_{K = L}^{M - 1} D_{q, r}(L, K; h_0, 0)\, D_{q, r}(K + 1, M; 2q, h_0)
+  &= \sum_{j = 0}^{M - L - 1} R_p(h_0 + 1, j)\, R_p(C - h_0 + 1, M - L - 1 - j) \\
+  &= R_p(p, M - L - 1) = R_p(1, M - L).
+\end{align*}
+Substituting into Lemma~\ref{lem:bridge}(1) yields $D_{q, r}(L, R; a, b) = \Sigma(a - b)$, where for $d \ge 0$ we set $\Sigma(d) = (d + 1) R_p(1, N) + \sum_{u = 1}^{N - 1} R_p(1, u) \sum_{j = 1}^{d} R_p(j, N - u)$. Clearly $\Sigma(0) = R_p(1, N)$, and by Lemma~\ref{lem:raney}(3),
+\[
+\Sigma(d + 1) - \Sigma(d) = \sum_{u = 0}^{N - 1} R_p(1, u) R_p(d + 1, N - u)
+  = R_p(d + 2, N) - R_p(d + 1, N),
+\]
+so induction on $d$ gives $\Sigma(d) = R_p(d + 1, N)$, as required.
+\end{proof}
+
+\subsection{Coupled interface equations and proof of Theorem~\ref{thm:gf}}\label{subsec:interface}
+
+Fix an integer $q \ge 1$ and set $A = F_{2q + 2}(X)$ and $B = F_{2q}(Y)$ in $(\mathbb{Z}[[X]])[[Y]]$, so that $A = 1 + X A^{2q + 2}$, $B = 1 + Y B^{2q}$, and both $A$ and $B$ are units (having constant term $1$). For $0 \le a, b \le 2q$, define in $(\mathbb{Z}[[X]])[[Y]]$ the generating series
+\begin{align*}
+\Phi(a) &= \sum_{r, s \ge 0} D_{q, r}(0, r + s; a, 0) X^r Y^s, &
+\Phi_+(a) &= \sum_{r \ge 0,\, s \ge 1} D_{q, r}(0, r + s; a, 0) X^r Y^s, \\
+\Psi_+(b) &= \sum_{r \ge 0,\, s \ge 1} D_{q, r}(0, r + s; 2q, b) X^r Y^s. & &
+\end{align*}
+By Theorem~\ref{thm:trees}, $G_q(X, Y) = \Phi(2q)$. Since the $s = 0$ slice of $\Phi(a)$ has coefficients $D_{q, r}(0, r; a, 0) = R_{2q + 2}(a + 1, r) = [X^r] A^{a + 1}$ by Lemmas~\ref{lem:homog} and~\ref{lem:raney}(4), we have
+\begin{equation}\label{eq:phi0}
+\Phi(a) = A^{a + 1} + \Phi_+(a) \qquad (0 \le a \le 2q).
+\end{equation}
+
+\begin{lemma}[Interface system]\label{lem:interface}
+For every integer $q \ge 1$:
+\begin{enumerate}[label=(\arabic*)]
+\item $\Phi(2q) = A\, \Phi(2q - 1)$;
+\item setting $\Phi_+(-1) = 0$, for every $0 \le a \le 2q - 1$,
+\begin{equation}\label{eq:intI}
+\Phi_+(a) = A B\, \Phi_+(a - 1) + A^{a + 1}(B - 1) + X A^{a + 1} B^{a + 1}\, \Psi_+(a);
+\end{equation}
+\item setting $\Psi_+(2q) = 0$, for every $0 \le b \le 2q - 1$,
+\begin{equation}\label{eq:intII}
+\Psi_+(b) = A B\, \Psi_+(b + 1) + Y A^{2q + 1 - b} B^{2q - 1 - b}\, \Phi(b).
+\end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Compare $[X^r Y^s]$. At $r = 0$, every arc $(0, M)$ with $M \ge 1$ has capacity $2q - 1$, so $D_{q, 0}(0, s; 2q, 0) = D_{q, 0}(0, s; 2q - 1, 0)$ (also equal to $1$ at $s = 0$). For $r \ge 1$, in Lemma~\ref{lem:bridge}(1) the extra summands at $h_0 = 2q$ occur only for $1 \le M \le r$; each has inner sum $\sum_{j = 0}^{M - 1} R_{2q + 2}(2q + 1, j) R_{2q + 2}(1, M - 1 - j) = R_{2q + 2}(1, M)$ and shifted tail $D_{q, r - M}(0, r - M + s; 2q - 1, 0)$, giving $D_{q, r}(0, r + s; 2q, 0) = [X^r Y^s](A\, \Phi(2q - 1))$.
+
+(2) Let $r \ge 0$, $s \ge 1$, and $0 \le a \le 2q - 1$. In Lemma~\ref{lem:bridge}(1) for $D_{q, r}(0, r + s; a, 0)$, one has $c_M = a$ for all $1 \le M \le r + s$ (since $H_{q, r}(0, M) \ge 2q - 1 \ge a$). Removing the $h_0 < a$ part leaves the $h_0 = a$ slice, partitioned into three ranges:
+\begin{itemize}
+\item $1 \le M \le r$: the inner sum equals $R_{2q + 2}(1, M)$ and the tail is $D_{q, r - M}(0, r - M + s; a - 1, 0)$ for $a \ge 1$ (and $0$ for $a = 0$, as $M < r + s$). Together with the $h_0 < a$ slice, this gives $[X^r Y^s](A\, \Phi_+(a - 1))$.
+\item $M = r + m$ ($1 \le m \le s$) and $0 \le K \le r$: here $D_{q, r}(0, K; a, 0) = R_{2q + 2}(a + 1, K)$ and $\widetilde{D}_{q, r}(r + m, r + s; a, 0) = R_{2q}(a, s - m)$ (including at $a = 0$, since $R_{2q}(0, t) = \delta_{t, 0}$). For $K \le r - 1$, shifting by $K + 1$ gives $D_{q, r - K - 1}(0, r - K - 1 + m; 2q, a)$, contributing $X A^{a + 1} B^a \Psi_+(a)$. For $K = r$, the middle factor is $R_{2q}(2q - 1 - a, m - 1)$ when $a \le 2q - 2$ and $\delta_{m, 1}$ when $a = 2q - 1$, contributing $Y A^{a + 1} B^{2q - 1}$ in both cases.
+\item $M = r + m$ and $K = r + u$ with $1 \le u < m \le s$: the first factor is $D_{q, r}(0, r + u; a, 0)$, while summing $D_{q, r}(r + u + 1, r + m; 2q, a)\, \widetilde{D}_{q, r}(r + m, r + s; a, 0)$ over $m \in [u + 1, s]$ yields $R_{2q}(2q - 1, s - u - 1)$ by Lemmas~\ref{lem:homog} and~\ref{lem:raney}(3) (for $a = 2q - 1$, only $m = u + 1$ survives), contributing $Y B^{2q - 1} \Phi_+(a)$.
+\end{itemize}
+Thus $(1 - Y B^{2q - 1}) \Phi_+(a) = A\, \Phi_+(a - 1) + Y A^{a + 1} B^{2q - 1} + X A^{a + 1} B^a \Psi_+(a)$. Multiplying by $B$ and using $B(1 - Y B^{2q - 1}) = 1$ and $Y B^{2q} = B - 1$ yields \eqref{eq:intI}.
+
+(3) Symmetrically, for $r \ge 0$, $s \ge 1$, and $0 \le b \le 2q - 1$, apply Lemma~\ref{lem:bridge}(2) to $D_{q, r}(0, r + s; 2q, b)$ and separate the $h_0 > b$ slice (equal to $D_{q, r}(0, r + s; 2q, b + 1)$ for $b < 2q - 1$ and $0$ for $b = 2q - 1$, since $H_{q, r}(M, r + s) \le 2q - 1$ for all $M < r + s$) from the $h_0 = b$ slice:
+\begin{itemize}
+\item $r + 1 \le M \le r + s - 1$: empty if $b = 2q - 1$, while for $b \le 2q - 2$ the inner convolution over $j \in [0, r + s - M - 1]$ evaluates to $\sum_{j} R_{2q}(b + 1, j) R_{2q}(2q - 1 - b, r + s - M - 1 - j) = R_{2q}(1, r + s - M)$ and the prefix is $D_{q, r}(0, M; 2q, b + 1)$. Combined with $h_0 > b$, this contributes $[X^r Y^s](B\, \Psi_+(b + 1))$.
+\item $0 \le M \le r \le K \le r + s - 1$: here $H_{q, r}(M, r + s) = 2q - 1 \ge b$; writing $K = r + u$ ($0 \le u \le s - 1$), the three factors are $R_{2q + 2}(2q - b, M)$, $D_{q, r - M}(0, r - M + u; b, 0)$, and $R_{2q}(2q - 1 - b, s - 1 - u)$, contributing $Y A^{2q - b} B^{2q - 1 - b} \Phi(b)$.
+\item $0 \le M \le K \le r - 1$: the suffix is $D_{q, r - K - 1}(0, r - K - 1 + s; 2q, b)$, while the convolution over $M \in [0, K]$ evaluates to $R_{2q + 2}(2q + 1, K)$ by Lemma~\ref{lem:raney}(3), contributing $X A^{2q + 1} \Psi_+(b)$.
+\end{itemize}
+Therefore $(1 - X A^{2q + 1}) \Psi_+(b) = B\, \Psi_+(b + 1) + Y A^{2q - b} B^{2q - 1 - b} \Phi(b)$. Multiplying by $A$ and using $A(1 - X A^{2q + 1}) = 1$ yields \eqref{eq:intII}.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:gf}]
+Substituting $\Phi_+(a) = \Phi(a) - A^{a + 1}$ from \eqref{eq:phi0} into \eqref{eq:intI} cancels all inhomogeneous terms for $a \ge 1$ (since $-A^{a + 1} B + A^{a + 1}(B - 1) + A^{a + 1} = 0$) and yields, for all $0 \le a \le 2q - 1$,
+\[
+\Phi(a) = A B\, \widetilde{\Phi}(a - 1) + X A^{a + 1} B^{a + 1}\, \Psi_+(a), \qquad
+\widetilde{\Phi}(a - 1) = \begin{cases} 1, & \text{if } a = 0, \\ \Phi(a - 1), & \text{if } a \ge 1. \end{cases}
+\]
+Iterating \eqref{eq:intII} downward from $\Psi_+(2q) = 0$ cancels the $j$-dependent exponents against $(A B)^{j - a}$:
+\[
+\Psi_+(a) = Y A^{2q + 1 - a} B^{2q - 1 - a} \sum_{j = a}^{2q - 1} \Phi(j) \qquad (0 \le a \le 2q - 1).
+\]
+Set $S(a) = \sum_{j = a}^{2q - 1} \Phi(j)$ for $0 \le a \le 2q$ (with $S(2q) = 0$), so $\Phi(a) = S(a) - S(a + 1)$. Using $X A^{a + 1} B^{a + 1} \cdot Y A^{2q + 1 - a} B^{2q - 1 - a} = (X A^{2q + 2})(Y B^{2q}) = (A - 1)(B - 1)$, we obtain the master equation
+\begin{equation}\label{eq:master}
+\Phi(a) = (A - 1)(B - 1) S(a) + A B\, \widetilde{\Phi}(a - 1) \qquad (0 \le a \le 2q - 1).
+\end{equation}
+For $1 \le a \le 2q - 1$, substituting $\Phi(a) = S(a) - S(a + 1)$ and $\widetilde{\Phi}(a - 1) = S(a - 1) - S(a)$ into \eqref{eq:master} gives
+\[
+A B\, S(a - 1) = (A + B) S(a) - S(a + 1) \qquad (1 \le a \le 2q - 1).
+\]
+Writing $\Gamma_d = \sum_{j = 0}^{d} A^{d - j} B^j$ (so $(A - B) \Gamma_d = A^{d + 1} - B^{d + 1}$ and $(A + B) \Gamma_{d + 1} - A B\, \Gamma_d = \Gamma_{d + 2}$), induction on $d \in \{0, 1, \dots, 2q - 1\}$ from $S(2q) = 0$ and $S(2q - 1) = \Phi(2q - 1)$ yields $(A B)^d S(2q - 1 - d) = \Gamma_d\, \Phi(2q - 1)$. In particular, multiplying by $A - B$ gives
+\begin{align*}
+(A - B)(A B)^{2q - 1} S(0) &= (A^{2q} - B^{2q}) \Phi(2q - 1), \\
+(A - B)(A B)^{2q - 1} S(1) &= A B (A^{2q - 1} - B^{2q - 1}) \Phi(2q - 1).
+\end{align*}
+Multiply the $a = 0$ case of \eqref{eq:master}, namely $S(0) - S(1) - (A - 1)(B - 1) S(0) = A B$, by $(A - B)(A B)^{2q - 1}$ and apply the polynomial identity
+\[
+(A^{2q} - B^{2q}) - A B(A^{2q - 1} - B^{2q - 1}) - (A - 1)(B - 1)(A^{2q} - B^{2q})
+  = B^{2q + 1}(A - 1) - A^{2q + 1}(B - 1).
+\]
+After negating both sides, we obtain
+\[
+\bigl(A^{2q + 1}(B - 1) - B^{2q + 1}(A - 1)\bigr) \Phi(2q - 1) = (B - A) A^{2q} B^{2q}.
+\]
+Substituting $B - 1 = Y B^{2q}$ and $A - 1 = X A^{2q + 2}$ rewrites the left-hand side as $A^{2q} B^{2q}(Y - X A B)(A\, \Phi(2q - 1))$. Since $A^{2q} B^{2q}$ is a unit in $(\mathbb{Z}[[X]])[[Y]]$ and $A\, \Phi(2q - 1) = \Phi(2q) = G_q(X, Y)$ by Lemma~\ref{lem:interface}(1), cancelling $A^{2q} B^{2q}$ proves \eqref{eq:gf}.
+
+For uniqueness, if $(Y - X U) D = 0$ in $(\mathbb{Z}[[X]])[[Y]]$, comparing $[X^r Y^{s + 1}]$ yields $[X^r Y^s] D = [X^{r - 1} Y^{s + 1}](U D)$ (equal to $0$ for $r = 0$), so induction on $r$ gives $D = 0$.
+\end{proof}
+
+\section{Exact closed formula, quasi-polynomiality, and explicit sequences}\label{sec:closed}
+
+\subsection{Diagonal-shift symmetry and proof of Theorem~\ref{thm:main}}\label{subsec:pfmain}
+
+\begin{lemma}[Diagonal-shift symmetry for Raney convolutions]\label{lem:diagshift}
+For all integers $p, N, u, v \ge 0$,
+\[
+\sum_{w = 0}^{N} R_{p + 2}(u + 1 + w, N - w) R_p(v + w, w)
+  = \sum_{w = 0}^{N} R_{p + 2}(u + w, N - w) R_p(v + 1 + w, w).
+\]
+Equivalently, $\Sigma_p(N; u, v) = \sum_{w = 0}^{N} R_{p + 2}(u + w, N - w) R_p(v + w, w)$ depends only on $u + v$.
+\end{lemma}
+
+\begin{proof}
+Induct on $N$; at $N = 0$ both sides equal $1$. Assuming the claim at $N$, isolate $w = N + 1$ in $\Sigma_p(N + 1; u + 1, v) - \Sigma_p(N + 1; u, v)$ and apply Lemma~\ref{lem:raney}(2) to the first factor for $0 \le w \le N$ to get $\Sigma_p(N; u + p + 2, v)$. Similarly, isolate $w = 0$ in $\Sigma_p(N + 1; u, v + 1) - \Sigma_p(N + 1; u, v)$, reindex $w = w' + 1$, and apply Lemma~\ref{lem:raney}(2) to the second factor to get $\Sigma_p(N; u + 1, v + p + 1)$. Since $(u + p + 2) + v = (u + 1) + (v + p + 1)$, the induction hypothesis equates the two differences, giving $\Sigma_p(N + 1; u + 1, v) = \Sigma_p(N + 1; u, v + 1)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+For $q \ge 1$, form $H_q(X, Y) = \sum_{r, s \ge 0} h_q(r, s) X^r Y^s \in (\mathbb{Z}[[X]])[[Y]]$ with
+\[
+h_q(r, s) = \sum_{k = 0}^{r} \bigl(R_{2q + 2}(k, r - k) R_{2q}(k + 1, s + 1 + k)
+  - R_{2q + 2}(k + 1, r - k) R_{2q}(k, s + 1 + k)\bigr).
+\]
+We verify $(Y - X A B) H_q = B - A$ coefficient by coefficient, where $A = F_{2q + 2}(X)$ and $B = F_{2q}(Y)$. At $(r, s) = (0, 0)$, both sides are $0$. For $r = 0$ and $s \ge 1$, we have $h_q(0, s - 1) = R_{2q}(1, s) = [X^0 Y^s](B - A)$. Now let $r = r' + 1 \ge 1$ and $s \ge 0$, and expand
+\[
+[X^{r'} Y^s](A B H_q) = \sum_{u = 0}^{r'} R_{2q + 2}(1, u) \sum_{v = 0}^{s} R_{2q}(1, v)\, h_q(r' - u, s - v).
+\]
+Interchanging $(u, k)$ with $u + k \le r'$ and applying Lemma~\ref{lem:raney}(3) gives $\sum_{u = 0}^{r' - k} R_{2q + 2}(1, u) R_{2q + 2}(d, r' - k - u) = R_{2q + 2}(d + 1, r' - k)$ and
+\[
+\sum_{v = 0}^{s} R_{2q}(1, v) R_{2q}(d, s - v + 1 + k)
+  = R_{2q}(d + 1, s + 1 + k) - \sum_{j = 0}^{k} R_{2q}(1, s + 1 + j) R_{2q}(d, k - j)
+\]
+for $d \in \{k, k + 1\}$. Hence $[X^{r'} Y^s](A B H_q) = M(r', s) - \Delta(r', s)$, where
+\[
+M(r', s) = \sum_{k = 0}^{r'} \bigl(R_{2q + 2}(k + 1, r' - k) R_{2q}(k + 2, s + 1 + k)
+  - R_{2q + 2}(k + 2, r' - k) R_{2q}(k + 1, s + 1 + k)\bigr)
+\]
+and, upon interchanging $0 \le j \le k \le r'$ and putting $w = k - j$,
+\begin{align*}
+\Delta(r', s) = \sum_{j = 0}^{r'} R_{2q}(1, s + 1 + j) \sum_{w = 0}^{r' - j}
+  \bigl(&R_{2q + 2}(j + 1 + w, r' - j - w) R_{2q}(j + 1 + w, w) \\
+  &- R_{2q + 2}(j + 2 + w, r' - j - w) R_{2q}(j + w, w)\bigr).
+\end{align*}
+By Lemma~\ref{lem:diagshift} (with $p = 2q$, $N = r' - j$, $u = j + 1$, $v = j$), every inner sum vanishes, so $\Delta(r', s) = 0$. Reindex $M(r', s)$ via $k' = k + 1 \in [1, r' + 1]$: if $s \ge 1$, the missing $k' = 0$ summand of $h_q(r' + 1, s - 1)$ vanishes, giving $M(r', s) = h_q(r' + 1, s - 1)$ and $[X^{r' + 1} Y^s]((Y - X A B) H_q) = 0 = [X^{r' + 1} Y^s](B - A)$; if $s = 0$, adding the $k' = 0$ term $-R_{2q + 2}(1, r' + 1)$ to $M(r', 0)$ yields $\Sigma_{2q}(r' + 1; 0, 1) - \Sigma_{2q}(r' + 1; 1, 0) = 0$ by Lemma~\ref{lem:diagshift}, so $-M(r', 0) = -R_{2q + 2}(1, r' + 1) = [X^{r' + 1} Y^0](B - A)$.
+
+By uniqueness in Theorem~\ref{thm:gf}, $G_q(X, Y) = H_q(X, Y)$. For any $2 \le l \le n$, taking $q = \lfloor n / l \rfloor \ge 1$, $r = n \bmod l$, and $s = l - 1 - r \ge 0$ (with $(r, s) \ne (0, 0)$ as $l \ge 2$) yields $b_{n, l} = h_q(r, l - 1 - r)$, which is \eqref{eq:closed}.
+\end{proof}
+
+\subsection{Proofs of Theorems~\ref{thm:quasipoly}, \ref{thm:fuss}, and~\ref{thm:seqs}}\label{subsec:conseq}
+
+\begin{proof}[Proof of Theorem~\ref{thm:quasipoly}]
+For integers $\alpha, \gamma, m, k \ge 0$, define $\mathcal{R}_{\alpha, \gamma, m, k}(Q) \in \mathbb{Q}[Q]$ to be $1$ for $k = 0$ and $\frac{m}{k!} \prod_{j = 1}^{k - 1} (\alpha k Q + \gamma k + m - j)$ for $k \ge 1$. For every integer $q \ge 0$, setting $p = \alpha q + \gamma$ and $N = p k + m$, the identities $k! \binom{N}{k} = N \prod_{j = 1}^{k - 1} (N - j)$ and $N R_p(m, k) = m \binom{N}{k}$ yield $\mathcal{R}_{\alpha, \gamma, m, k}(q) = R_{\alpha q + \gamma}(m, k)$. For $k \ge 1$, the degree of $\mathcal{R}_{\alpha, \gamma, m, k}$ is at most $k - 1$ and $[Q^{k - 1}] \mathcal{R}_{\alpha, \gamma, m, k} = m (\alpha k)^{k - 1} / k!$.
+
+For $l \ge 2$ and $0 \le r < l$, form
+\begin{align*}
+P_{l, r}(Q) = \sum_{k = 0}^{r} \bigl(&\mathcal{R}_{2, 2, k, r - k}(Q)\, \mathcal{R}_{2, 0, k + 1, l - r + k}(Q) \\
+  &- \mathcal{R}_{2, 2, k + 1, r - k}(Q)\, \mathcal{R}_{2, 0, k, l - r + k}(Q)\bigr) \in \mathbb{Q}[Q].
+\end{align*}
+By Theorem~\ref{thm:main}, $b_{q l + r, l}(K) = P_{l, r}(q)$ for all $q \ge 1$ (uniquely determining $P_{l, r}$). Every summand with $0 \le k < r$ has $r - k \ge 1$ and $l - r + k \ge 1$, hence degree at most $(r - k - 1) + (l - r + k - 1) = l - 2$. The $k = r$ summand $\mathcal{R}_{2, 0, r + 1, l}(Q) - \mathcal{R}_{2, 0, r, l}(Q)$ has degree at most $l - 1$ and $[Q^{l - 1}]$-coefficient $((r + 1) - r)(2l)^{l - 1} / l! = (2l)^{l - 1} / l! > 0$. Thus $\deg P_{l, r} = l - 1$ with leading coefficient $(2l)^{l - 1} / l!$, and substituting $q = (n - r) / l$ gives $b_{n, l} = \frac{2^{l - 1}}{l!} n^{l - 1} + O_l(n^{l - 2})$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:fuss}]
+Fix $q \ge 1$ and $l \ge 2$.
+\begin{enumerate}[label=(\arabic*)]
+\item At $n = q l$ ($r = 0$), Theorem~\ref{thm:main} gives $b_{q l, l} = R_{2q}(1, l) = \frac{1}{2 q l + 1} \binom{2 q l + 1}{l} = \frac{1}{l} \binom{2 q l}{l - 1}$.
+\item At $n = q l + 1$ ($r = 1$), the $k = 0$ term in \eqref{eq:closed} vanishes, leaving $b_{q l + 1, l} = R_{2q}(2, l) - R_{2q}(1, l)$. Using $l R_{2q}(1, l) = \binom{2 q l}{l - 1}$ and $l R_{2q}(2, l) = 2 \binom{2 q l + 1}{l - 1} = 2 \binom{2 q l}{l - 1} + 2 \binom{2 q l}{l - 2}$, we obtain
+\[
+l(l - 1) b_{q l + 1, l} = (l - 1) \binom{2 q l}{l - 1} + 2(l - 1) \binom{2 q l}{l - 2}
+  = l(2q + 1) \binom{2 q l}{l - 2},
+\]
+and dividing by $l(l - 1)$ gives~(2).
+\item[(4)] At $n = q l + l - 1$ ($r = l - 1$, $s = 0$), Theorem~\ref{thm:trees} and Lemma~\ref{lem:homog} yield directly $b_{q l + l - 1, l} = D_{q, l - 1}(0, l - 1; 2q, 0) = R_{2q + 2}(2q + 1, l - 1)$ (and $[Y^0] G_q = A^{2q + 1}$). With $M = 2(q + 1) l - 2$, absorption gives $(M + 1) \binom{M}{l - 1} = l \binom{M + 1}{l} = (2q + 1) l \binom{M + 1}{l - 1}$, so $b_{q l + l - 1, l} = \frac{1}{l} \binom{2(q + 1) l - 2}{l - 1}$.
+\item[(3)] Assume $l \ge 3$ and write $G_q(X, Y) = \sum_{s \ge 0} G_{q, s}(X) Y^s$. Extracting $[Y^1]$ in \eqref{eq:gf} with $G_{q, 0} = A^{2q + 1}$ and $[Y^0] F_{2q} = [Y^1] F_{2q} = 1$ yields $A^{2q + 1} - X A(G_{q, 1} + A^{2q + 1}) = 1$. Since $X A^{2q + 2} = A - 1$, this simplifies to $A(X G_{q, 1}) = A(A^{2q} - 1)$, whence $X G_{q, 1} = A^{2q} - 1$ and
+\[
+b_{q l + l - 2, l} = [X^{l - 1}] A^{2q} = R_{2q + 2}(2q, l - 1)
+  = \frac{2q}{2(q + 1) l - 2} \binom{2(q + 1) l - 2}{l - 1}
+  = \frac{2q}{l - 1} \binom{2(q + 1) l - 3}{l - 2}. \qedhere
+\]
+\end{enumerate}
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:seqs}]
+(1) Setting $q = 1$ and $l = n \ge 2$ in Theorem~\ref{thm:fuss}(1) gives $b_{n, n} = \frac{1}{n} \binom{2n}{n - 1} = \frac{1}{n + 1} \binom{2n}{n} = C_n$.
+
+(2) Setting $l = 2$ and $q = \lfloor n / 2 \rfloor \ge 1$ in Theorem~\ref{thm:fuss}(1)--(2) gives $b_{2q, 2} = \frac{1}{2} \binom{4q}{1} = 2q$ and $b_{2q + 1, 2} = (2q + 1) \binom{4q}{0} = 2q + 1$.
+
+(3) Setting $l = 3$ and $q = \lfloor n / 3 \rfloor \ge 1$ in Theorem~\ref{thm:fuss}(1), (2), and~(4) gives $b_{3q, 3} = \frac{1}{3} \binom{6q}{2} = q(6q - 1)$, $b_{3q + 1, 3} = \frac{2q + 1}{2} \binom{6q}{1} = 3q(2q + 1) = ((3q + 1)(6q + 1) - 1) / 3$, and $b_{3q + 2, 3} = \frac{1}{3} \binom{6q + 4}{2} = (3q + 2)(2q + 1)$; all three equal $\lfloor n(2n - 1) / 3 \rfloor$.
+
+(4) Set $a(1) = 1$, $a(2) = 2$, $c(0) = 0$, and recursively for $t \ge 1$ let $c(t)$ be the least integer exceeding $c(t - 1)$ outside $\{a(1), \dots, a(t + 1)\}$ and set $a(t + 2) = a(t + 1) + c(t)$. Because $a(j) \ge a(t + 2) > c(t)$ for all $j \ge t + 2$, the sequence $c(1) < c(2) < \cdots$ strictly enumerates $\mathbb{Z}_{\ge 1} \setminus \{a(j) : j \ge 1\}$, proving existence and uniqueness. Computing the first nine steps gives $(c(t), a(t + 2))$ equal to $(3, 5)$, $(4, 9)$, $(6, 15)$, $(7, 22)$, $(8, 30)$, $(10, 40)$, $(11, 51)$, $(12, 63)$, and $(13, 76)$ (skipping $5 = a(3)$ and $9 = a(4)$, while $13 < 15 = a(5)$). By~(3), $(b_{n, 3})_{n = 3}^{11} = (5, 9, 15, 22, 30, 40, 51, 63, 77)$, matching $a(n)$ for $3 \le n \le 10$ and giving $b_{11, 3} = 77 \ne 76 = a(11)$.
+
+(5) Setting $l = 4$ and $q = \lfloor n / 4 \rfloor \ge 1$ in Theorem~\ref{thm:fuss}(1)--(4) yields $b_{4q, 4} = 4q(4q - 1)(8q - 1) / 6$, $b_{4q + 1, 4} = 4q(4q + 2)(8q - 1) / 6$, $b_{4q + 2, 4} = (4q + 2)(4q)(8q + 5) / 6$, and $b_{4q + 3, 4} = (4q + 3)(4q + 2)(8q + 5) / 6$, which matches all three branches for $n = 4q + r$.
+
+(6) For $n \ge 3$, set $q = 1$ and $l = n - 1 \ge 2$ in Theorem~\ref{thm:fuss}(2) and apply $(n + 1) \binom{2n - 2}{n - 3} = (n - 2) \binom{2n - 2}{n - 2}$ to obtain $b_{n, n - 1} = \frac{3}{n - 2} \binom{2n - 2}{n - 3} = \frac{3}{n + 1} \binom{2n - 2}{n - 2}$. Moreover, $(n + 1)(C_n - C_{n - 1}) = (2(2n - 1) - (n + 1)) C_{n - 1} = \frac{3(n - 1)}{n} \binom{2n - 2}{n - 1} = 3 \binom{2n - 2}{n - 2}$, so $b_{n, n - 1} = C_n - C_{n - 1}$.
+
+(7) For $n = 4$, $b_{4, 2} = 4 = 14 - 10 + 2 - 2 = C_4 - 2 C_3 + C_2 - 2 C_1$. For $n \ge 5$, take $l = n - 2 \ge 3$ ($q = 1$, $r = 2$) in Theorem~\ref{thm:main}: the $k = 0$ term vanishes, leaving
+\[
+b_{n, n - 2} = \bigl(R_2(2, n - 3) - 2 R_2(1, n - 3)\bigr) + \bigl(R_2(3, n - 2) - R_2(2, n - 2)\bigr).
+\]
+For $k \ge 1$, one has $R_2(1, k) = C_k$, $R_2(2, k) = C_{k + 1}$, and $R_2(3, k) = R_2(2, k + 1) - R_2(1, k + 1) = C_{k + 2} - C_{k + 1}$ by Lemma~\ref{lem:raney}(2), giving $b_{n, n - 2} = C_n - 2 C_{n - 1} + C_{n - 2} - 2 C_{n - 3}$. Finally, iterating $(m + 2) C_{m + 1} = 2(2m + 1) C_m$ from $m = n - 3$ with $(n - 2) C_{n - 3} = \binom{2n - 6}{n - 3}$ gives $(n - 2)(n - 1) n (n + 1) b_{n, n - 2} = P(n) \binom{2n - 6}{n - 3}$, where
+\begin{align*}
+P(n) &= 8(2n - 1)(2n - 3)(2n - 5) - 8(n + 1)(2n - 3)(2n - 5) \\
+  &\quad + 2 n(n + 1)(2n - 5) - 2(n - 1) n(n + 1) \\
+  &= 8(n - 2)(2n - 3)(2n - 5) + 2 n(n + 1)(n - 4) = 2(n - 3)(17 n^2 - 48 n + 40),
+\end{align*}
+valid for every $n \ge 4$.
+\end{proof}
+
+\section{Formal verification in Lean 4}\label{sec:lean}
+
+Every definition, lemma, and theorem in this paper is formalized from first principles in the single 9,144-line Lean~4 file \texttt{Mathoverflow280307.lean} over Mathlib (toolchain \texttt{v4.35.0-rc2}), inside the namespace \leandecl{Mathoverflow280307}. All 17 exported theorems are universe-polymorphic over an arbitrary field \texttt{K : Type u} and depend only on the three foundational axioms \leandecl{propext}, \leandecl{Classical.choice}, and \leandecl{Quot.sound}.
+
+The 20 public definitions comprise the algebraic and homological primitives
+\begin{itemize}
+\item the matrix subalgebra \leandecl{UpperTriangular} ($A_n(K)$), its radical-power quotient \leandecl{NakayamaAlgebra} ($B_{n, l}(K) = A_n(K) / (\rad A_n(K))^l$, via \texttt{Ring.jacobson}), and the invariant \leandecl{globalDim} ($\gldim$, via \texttt{HasProjectiveDimensionLE});
+\item the module predicates \leandecl{IsIndecomposableModule}, \leandecl{IsBasicWithSummands}, \leandecl{IsBasicModule}, and \leandecl{IsGeneralisedTilting}, with \leandecl{tiltingSetoid} and the count \leandecl{b} ($b_{n, l}(K)$);
+\item \leandecl{IsInAdd}, \leandecl{HasAddCoresolutionOfLen}, and \leandecl{IsMiyashitaTilting} (finite-projective-dimension Miyashita tilting modules);
+\end{itemize}
+together with the combinatorial and generating-function declarations \leandecl{raney}, \leandecl{catalanNumber}, \leandecl{fussCatalanSeries}, \leandecl{tiltingGF}, \leandecl{arcCap}, \leandecl{ArcCompat}, the tree type \leandecl{GradedNoncrossingTree}, and the complementary sequence predicate \leandecl{IsA022941}. Table~\ref{tab:lean} maps each paper result to its exported theorem and line number in \texttt{Mathoverflow280307.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Alignment between paper results and exported Lean~4 declarations in \texttt{Mathoverflow280307.lean} (namespace \leandecl{Mathoverflow280307}).}\label{tab:lean}
+\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+Result & Lean~4 theorem & Line \\
+\midrule
+Theorem~\ref{thm:gldim} & \leandecl{globalDim_nakayamaAlgebra} & \texttt{\#L3021} \\
+Theorem~\ref{thm:trees} (bijection) & \leandecl{b_eq_card_gradedNoncrossingTrees} & \texttt{\#L4456} \\
+Theorem~\ref{thm:trees} (field independence) & \leandecl{b_field_independent} & \texttt{\#L4467} \\
+Theorem~\ref{thm:miyashita} & \leandecl{isGeneralisedTilting_iff_isMiyashitaTilting} & \texttt{\#L5550} \\
+Lemma~\ref{lem:raney}(4) & \leandecl{fussCatalanSeries_eq} & \texttt{\#L6841} \\
+Theorem~\ref{thm:gf} & \leandecl{generatingFunction_identity} & \texttt{\#L7636} \\
+Theorem~\ref{thm:main} & \leandecl{mathoverflow_280307} & \texttt{\#L8128} \\
+Theorem~\ref{thm:quasipoly} & \leandecl{b_quasiPolynomial} & \texttt{\#L8249} \\
+Theorem~\ref{thm:fuss} & \leandecl{b_fussCatalan_families} & \texttt{\#L8327} \\
+Theorem~\ref{thm:seqs}(1) & \leandecl{b_diag_catalan} & \texttt{\#L8544} \\
+Theorem~\ref{thm:seqs}(2) & \leandecl{b_two} & \texttt{\#L8562} \\
+Theorem~\ref{thm:seqs}(3) & \leandecl{b_three} & \texttt{\#L8591} \\
+Theorem~\ref{thm:seqs}(4) (existence) & \leandecl{exists_isA022941} & \texttt{\#L8641} \\
+Theorem~\ref{thm:seqs}(4) (divergence at $n = 11$) & \leandecl{b_three_a022941} & \texttt{\#L8752} \\
+Theorem~\ref{thm:seqs}(5) & \leandecl{b_four} & \texttt{\#L8843} \\
+Theorem~\ref{thm:seqs}(6) & \leandecl{b_sub_one} & \texttt{\#L8970} \\
+Theorem~\ref{thm:seqs}(7) & \leandecl{b_sub_two} & \texttt{\#L9018} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{ACKT25}
+
+\bibitem[ACKT25]{ACKT25}
+T.~Adachi, A.~Chan, Y.~Kimura, and M.~Tsukamoto,
+\emph{Tilting theoretic approach to quasi-hereditary structures},
+preprint (2025), \url{https://arxiv.org/abs/2507.16575}.
+
+\bibitem[Ada16]{Ada16}
+T.~Adachi,
+\emph{The classification of $\tau$-tilting modules over Nakayama algebras},
+J. Algebra \textbf{452} (2016), 227--262,
+DOI \texttt{10.1016/\allowbreak j.jalgebra.2015.12.013}.
+
+\bibitem[AR91]{AR91}
+M.~Auslander and I.~Reiten,
+\emph{Applications of contravariantly finite subcategories},
+Adv. Math. \textbf{86} (1991), no.~1, 111--152,
+DOI \texttt{10.1016/\allowbreak 0001-8708(91)90037-8}.
+
+\bibitem[ASS06]{ASS06}
+I.~Assem, D.~Simson, and A.~Skowro\'nski,
+\emph{Elements of the Representation Theory of Associative Algebras. Vol.~1: Techniques of Representation Theory},
+London Math. Soc. Stud. Texts, vol.~65, Cambridge Univ. Press, Cambridge, 2006,
+DOI \texttt{10.1017/\allowbreak CBO9780511614309}.
+
+\bibitem[CIM19]{CIM19}
+A.~Chan, O.~Iyama, and R.~Marczinzik,
+\emph{Auslander--Gorenstein algebras from Serre-formal algebras via replication},
+Adv. Math. \textbf{345} (2019), 222--262,
+DOI \texttt{10.1016/\allowbreak j.aim.2019.01.010}.
+
+\bibitem[GKP94]{GKP94}
+R.~L.~Graham, D.~E.~Knuth, and O.~Patashnik,
+\emph{Concrete Mathematics: A Foundation for Computer Science},
+2nd ed., Addison--Wesley, Reading, MA, 1994.
+
+\bibitem[Gou56]{Gou56}
+H.~W.~Gould,
+\emph{Some generalizations of Vandermonde's convolution},
+Amer. Math. Monthly \textbf{63} (1956), no.~2, 84--91,
+DOI \texttt{10.1080/\allowbreak 00029890.1956.11988763}.
+
+\bibitem[GS20]{GS20}
+H.~Gao and R.~Schiffler,
+\emph{On the number of $\tau$-tilting modules over Nakayama algebras},
+SIGMA Symmetry Integrability Geom. Methods Appl. \textbf{16} (2020), Paper No.~058, 13~pp.,
+DOI \texttt{10.3842/\allowbreak SIGMA.2020.058}.
+
+\bibitem[Hap88]{Hap88}
+D.~Happel,
+\emph{Triangulated Categories in the Representation Theory of Finite-Dimensional Algebras},
+London Math. Soc. Lecture Note Ser., vol.~119, Cambridge Univ. Press, Cambridge, 1988,
+DOI \texttt{10.1017/\allowbreak CBO9780511629228}.
+
+\bibitem[HS10]{HS10}
+D.~Happel and U.~Seidel,
+\emph{Piecewise hereditary Nakayama algebras},
+Algebr. Represent. Theory \textbf{13} (2010), no.~6, 693--704,
+DOI \texttt{10.1007/\allowbreak s10468-009-9169-y}.
+
+\bibitem[Mar17a]{Mar17a}
+Mare,
+\emph{Number of tilting modules},
+MathOverflow question 277021, asked July~22, 2017,
+\url{https://mathoverflow.net/questions/277021}.
+
+\bibitem[Mar17b]{Mar17b}
+Mare,
+\emph{Number of generalised tilting modules},
+MathOverflow question 280307, asked September~4, 2017,
+\url{https://mathoverflow.net/questions/280307}.
+
+\bibitem[Miy86]{Miy86}
+Y.~Miyashita,
+\emph{Tilting modules of finite projective dimension},
+Math. Z. \textbf{193} (1986), no.~1, 113--146,
+DOI \texttt{10.1007/\allowbreak BF01163359}.
+
+\bibitem[OEIS]{OEIS}
+OEIS Foundation Inc.,
+\emph{The On-Line Encyclopedia of Integer Sequences},
+entries A000108, A022941, A071724, and A320259,
+\url{https://oeis.org}.
+
+\bibitem[Ran60]{Ran60}
+G.~N.~Raney,
+\emph{Functional composition patterns and power series reversion},
+Trans. Amer. Math. Soc. \textbf{94} (1960), no.~3, 441--451,
+DOI \texttt{10.1090/\allowbreak S0002-9947-1960-0114765-9}.
+
+\end{thebibliography}
+
+\end{document}
