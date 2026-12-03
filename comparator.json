@@ -1,0 +1,29 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow280307.globalDim_nakayamaAlgebra",
+    "Mathoverflow280307.b_eq_card_gradedNoncrossingTrees",
+    "Mathoverflow280307.b_field_independent",
+    "Mathoverflow280307.isGeneralisedTilting_iff_isMiyashitaTilting",
+    "Mathoverflow280307.fussCatalanSeries_eq",
+    "Mathoverflow280307.generatingFunction_identity",
+    "Mathoverflow280307.mathoverflow_280307",
+    "Mathoverflow280307.b_quasiPolynomial",
+    "Mathoverflow280307.b_fussCatalan_families",
+    "Mathoverflow280307.b_diag_catalan",
+    "Mathoverflow280307.b_two",
+    "Mathoverflow280307.b_three",
+    "Mathoverflow280307.exists_isA022941",
+    "Mathoverflow280307.b_three_a022941",
+    "Mathoverflow280307.b_four",
+    "Mathoverflow280307.b_sub_one",
+    "Mathoverflow280307.b_sub_two"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "enable_nanoda": true
+}
